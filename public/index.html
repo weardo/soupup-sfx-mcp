@@ -369,7 +369,7 @@
       background: #060911; aspect-ratio: 16 / 9; cursor: pointer;
       border: 1px solid rgba(255,255,255,0.06);
     }
-    .vid-wrap video {
+    .vid-wrap video, .vid-wrap .vid-thumb {
       width: 100%; height: 100%; object-fit: cover; display: block;
     }
     .vid-overlay {
@@ -736,6 +736,19 @@ function setAutoBtnState(active) {
   playAllBtn.textContent = active ? "■ Stop Audition" : "▶ Auto-Audition";
 }
 
+function cleanupCardVideo(cardEl) {
+  if (!cardEl) return;
+  const v = cardEl.querySelector("video");
+  if (v) {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    v.remove();
+  }
+  const img = cardEl.querySelector(".vid-thumb");
+  if (img) img.style.display = "block";
+}
+
 function stopAudio() {
   autoPlaying = false;
   setAutoBtnState(false);
@@ -746,6 +759,7 @@ function stopAudio() {
     currentAudio = null;
   }
   if (currentCard) {
+    cleanupCardVideo(currentCard);
     currentCard.classList.remove("playing");
     const btn = currentCard.querySelector(".play-btn");
     if (btn) btn.textContent = "▶";
@@ -769,6 +783,7 @@ function playItem(item, cardEl, onEnd, seekRatio = null) {
     currentAudio = null;
   }
   if (currentCard) {
+    cleanupCardVideo(currentCard);
     currentCard.classList.remove("playing");
     const oldBtn = currentCard.querySelector(".play-btn");
     if (oldBtn) oldBtn.textContent = "▶";
@@ -783,8 +798,14 @@ function playItem(item, cardEl, onEnd, seekRatio = null) {
 
   let media;
   if (item.type === "video" && cardEl) {
-    media = cardEl.querySelector("video");
-    media.currentTime = 0;
+    const wrap = cardEl.querySelector(".vid-wrap");
+    const img = wrap.querySelector(".vid-thumb");
+    if (img) img.style.display = "none";
+    media = document.createElement("video");
+    media.src = encodeURI(item.url) + "?v=2";
+    media.playsInline = true;
+    media.preload = "auto";
+    wrap.insertBefore(media, wrap.firstChild);
   } else {
     media = new Audio(encodeURI(item.url) + "?v=2");
   }
@@ -829,6 +850,7 @@ function playItem(item, cardEl, onEnd, seekRatio = null) {
   media.onended = () => {
     cancelAnimationFrame(rafId);
     if (currentCard === cardEl && cardEl) {
+      cleanupCardVideo(cardEl);
       cardEl.classList.remove("playing");
       const btn = cardEl.querySelector(".play-btn");
       if (btn) btn.textContent = "▶";
@@ -894,7 +916,7 @@ function render() {
 
     const vidBlock = it.type === "video" ? `
       <div class="vid-wrap">
-        <video src="${encodeURI(it.url)}?v=2#t=0.1" preload="metadata" playsinline></video>
+        <img class="vid-thumb" src="${encodeURI(it.thumb || "/brand/og-soupup-1200x630.png")}" alt="${it.name}" loading="lazy" decoding="async" />
         <div class="vid-overlay"><span>▶</span></div>
       </div>` : "";
 
