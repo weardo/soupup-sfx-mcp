@@ -28,6 +28,12 @@ Add this to your MCP client config (**Antigravity, Claude Desktop/Code, Cursor, 
 }
 ```
 
+### Install as an Agent Skill
+
+```bash
+npx skills add weardo/soupup-sfx-mcp
+```
+
 ### MCP Tools
 
 | Tool | Description |

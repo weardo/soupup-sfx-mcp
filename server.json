@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.weardo/soupup-sfx-mcp",
+  "title": "soupup.ai SFX & Indian Meme Videos MCP",
+  "description": "Free, zero-auth remote MCP server with 506 loudness-normalized SFX (320 CC0 WAVs, 83 Indian SFX) and 40 Indian meme MP4s for AI video agents.",
+  "repository": {
+    "url": "https://github.com/weardo/soupup-sfx-mcp",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sfx.soupup.ai/mcp"
+    }
+  ]
+}
