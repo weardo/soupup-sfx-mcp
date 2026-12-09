@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>soupup.ai SFX — Free No-Ads Sound Effects, Indian Meme Videos &amp; MCP Server</title>
+  <meta name="description" content="506 curated, EBU R128 loudness-normalized sound effects (320 CC0 WAVs, 83 Indian meme SFX, 32 Reels/YT WAVs) and 40 Indian meme MP4 videos. Free public web app + zero-auth remote MCP server at sfx.soupup.ai/mcp for AI video agents." />
+  <meta name="keywords" content="free sound effects, sfx mcp server, indian meme sfx, indian meme video templates mp4, vine boom wav, whoosh sfx, cc0 sound effects, youtube shorts sfx, instagram reels sfx, remotion sfx, ffmpeg sound effects api, ai video agent mcp" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="theme-color" content="#0B0F19" />
+  <link rel="canonical" href="https://sfx.soupup.ai/" />
+  <link rel="alternate" type="text/markdown" href="https://sfx.soupup.ai/llms.txt" title="AI Agent &amp; LLM Documentation" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="soupup.ai SFX" />
+  <meta property="og:title" content="soupup.ai SFX — Free Sound Effects, Indian Meme Videos &amp; MCP Server" />
+  <meta property="og:description" content="Audition and download 506 loudness-normalized Reels, Shorts &amp; Indian meme SFX + MP4s. Zero ads, no login, instant WAV/MP3/MP4/ZIP downloads + remote MCP server for AI agents." />
+  <meta property="og:image" content="https://sfx.soupup.ai/brand/og-soupup-1200x630.png" />
+  <meta property="og:url" content="https://sfx.soupup.ai/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="soupup.ai SFX — Free Public SFX &amp; Indian Meme Videos + MCP" />
+  <meta name="twitter:description" content="506 normalized SFX &amp; Indian meme MP4s. Zero ads, 320 CC0 WAVs, live waveforms, and a zero-auth MCP server at sfx.soupup.ai/mcp." />
+  <meta name="twitter:image" content="https://sfx.soupup.ai/brand/og-soupup-1200x630.png" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "soupup.ai SFX",
+        "url": "https://sfx.soupup.ai/",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Web, Cross-Platform",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "description": "Free, zero-ads library of 506 curated, EBU R128 loudness-normalized sound effects (WAV/MP3) and Indian meme video templates (MP4) with interactive waveforms, 1-click downloads, ZIP packs, and a public MCP server for AI video agents."
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "soupup-sfx-mcp",
+        "url": "https://sfx.soupup.ai/mcp",
+        "applicationCategory": "DeveloperApplication",
+        "softwareVersion": "1.0.0",
+        "isAccessibleForFree": true,
+        "description": "Zero-auth Streamable HTTP Model Context Protocol (MCP) server exposing search_sfx, recommend_sfx_for_scene, list_categories, and get_asset_details tools for AI video-making agents (Remotion, FFmpeg, Claude, Cursor, Antigravity)."
+      },
+      {
+        "@type": "Dataset",
+        "name": "soupup.ai Curated Reels, YouTube & Indian Meme SFX Catalog",
+        "url": "https://sfx.soupup.ai/manifest.json",
+        "description": "506 loudness-normalized (-14 LUFS / -1.5 dBFS peak) audio sound effects and Indian meme MP4 clips, including 320 CC0 1.0 Public Domain WAVs.",
+        "isAccessibleForFree": true,
+        "distribution": [
+          { "@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": "https://sfx.soupup.ai/manifest.json" },
+          { "@type": "DataDownload", "encodingFormat": "text/markdown", "contentUrl": "https://sfx.soupup.ai/llms.txt" },
+          { "@type": "DataDownload", "encodingFormat": "text/plain", "contentUrl": "https://sfx.soupup.ai/llms-full.txt" }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How can AI video-making agents connect to soupup.ai SFX?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Connect any MCP-compatible agent (Antigravity, Claude, Cursor, Windsurf, OpenCode) to https://sfx.soupup.ai/mcp with zero authentication, or query the REST API at https://sfx.soupup.ai/api/search?q=whoosh."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Are the sound effects free for commercial YouTube and Instagram Reels?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. 320 studio WAVs in the Studio CC0 Kit are CC0 1.0 Public Domain (100% commercial-safe, zero attribution required). Use the CC0 Safe Only filter or pass cc0_only: true in the MCP search_sfx tool."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does soupup.ai SFX include Indian meme sound effects and MP4 templates?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. It includes 83 curated trending Indian SFX MP3s and 40 watermark-free Indian meme video templates in MP4 format, all loudness-normalized to -14 LUFS."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="/brand/soupup-symbol-transparent-cyan.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --void: #0B0F19;
+      --surface: #131A2A;
+      --surface-2: #1B253A;
+      --surface-hover: #22304A;
+      --border: #25334D;
+      --turbo: #00F0FF;
+      --turbo-soft: rgba(0, 240, 255, 0.12);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --purple: #C084FC;
+      --purple-soft: rgba(192, 132, 252, 0.15);
+      --amber: #FACC15;
+      --crisp: #FFFFFF;
+      --text: #E2E8F0;
+      --muted: #94A3B8;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--void);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Nav */
+    .navbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 15, 25, 0.9);
+      backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 40;
+      gap: 12px; flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; color: var(--crisp);
+    }
+    .brand img { width: 28px; height: 28px; }
+    .wordmark {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800; font-size: 19px; letter-spacing: -0.03em;
+    }
+    .wordmark .ai { color: var(--turbo); }
+    .wordmark .sub { color: var(--muted); font-weight: 700; margin-left: 6px; font-size: 16px; }
+
+    .nav-pills {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .free-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--emerald-soft); color: var(--emerald);
+      border: 1px solid rgba(16,185,129,0.3);
+      padding: 5px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.01em;
+    }
+    .free-pill .dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+    .nav-link {
+      color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500;
+      padding: 6px 10px; border-radius: 8px; transition: 0.15s;
+    }
+    .nav-link:hover { color: var(--crisp); background: var(--surface); }
+
+    /* Hero */
+    .hero {
+      max-width: 1320px; margin: 0 auto; padding: 28px 24px 16px;
+    }
+    .hero-grid {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 18px; flex-wrap: wrap;
+    }
+    .hero h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800; font-size: clamp(24px, 3.2vw, 34px);
+      letter-spacing: -0.03em; margin: 0 0 8px; color: var(--crisp);
+    }
+    .hero p {
+      margin: 0; color: var(--muted); font-size: 14px; max-width: 660px; line-height: 1.5;
+    }
+    .hero-stats {
+      display: flex; gap: 16px; flex-wrap: wrap;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .hero-stats strong { color: var(--crisp); font-weight: 600; }
+
+    /* Sticky Toolbar */
+    .toolbar-wrap {
+      position: sticky; top: 57px; z-index: 30;
+      background: rgba(11, 15, 25, 0.94);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+    .toolbar {
+      max-width: 1320px; margin: 0 auto; padding: 12px 24px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .toolbar-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .search-box {
+      position: relative; flex: 1 1 260px; max-width: 420px;
+    }
+    .search-box input {
+      width: 100%; background: var(--surface); color: var(--crisp);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 9px 36px 9px 14px; font-size: 13px; outline: none;
+      transition: border-color 0.15s;
+    }
+    .search-box input:focus { border-color: var(--turbo); }
+    .search-box kbd {
+      position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--muted); font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; padding: 1px 6px; border-radius: 5px; pointer-events: none;
+    }
+    select, button {
+      font-family: inherit; font-size: 13px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); padding: 8px 12px; cursor: pointer;
+      transition: 0.15s;
+    }
+    select:focus { outline: none; border-color: var(--turbo); }
+    button:hover { background: var(--surface-hover); border-color: #3a4f73; }
+    button.active {
+      background: var(--turbo); color: var(--void);
+      border-color: var(--turbo); font-weight: 600;
+    }
+    button.cc0-toggle.active {
+      background: var(--emerald); color: #052e16; border-color: var(--emerald);
+    }
+    button.btn-cyan {
+      background: var(--turbo); color: var(--void);
+      border-color: var(--turbo); font-weight: 700;
+    }
+    button.btn-cyan:hover { filter: brightness(1.08); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .vol-control {
+      display: flex; align-items: center; gap: 6px; margin-left: auto;
+      font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace;
+    }
+    .vol-control input[type="range"] { accent-color: var(--turbo); width: 80px; cursor: pointer; }
+
+    .meta-strip {
+      max-width: 1320px; margin: 0 auto; padding: 10px 24px 0;
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--muted);
+    }
+    #nowPlaying { color: var(--turbo); font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+    /* Grid */
+    .grid {
+      max-width: 1320px; margin: 0 auto;
+      padding: 14px 24px 110px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+      position: relative; overflow: hidden;
+      transition: border-color 0.15s, transform 0.08s, background 0.15s;
+    }
+    .card:hover { background: var(--surface-2); border-color: #384d72; }
+    .card.playing {
+      border-color: var(--turbo);
+      box-shadow: 0 0 0 1px var(--turbo), 0 8px 24px rgba(0, 240, 255, 0.12);
+    }
+    .card.selected {
+      border-color: var(--emerald);
+      background: rgba(16, 185, 129, 0.07);
+    }
+
+    .card-top {
+      display: flex; align-items: flex-start; gap: 10px;
+    }
+    .play-btn {
+      width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
+      display: grid; place-items: center; padding: 0;
+      background: var(--surface-2); border: 1px solid var(--border);
+      color: var(--turbo); font-size: 14px;
+    }
+    .card.playing .play-btn {
+      background: var(--turbo); color: var(--void); border-color: var(--turbo);
+    }
+    .title-wrap { flex: 1; min-width: 0; cursor: pointer; }
+    .card-title {
+      font-size: 13.5px; font-weight: 600; color: var(--crisp);
+      text-transform: capitalize;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .card-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--muted); margin-top: 3px;
+      display: flex; gap: 8px; align-items: center;
+    }
+    .top-icons {
+      display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+    }
+    .icon-btn {
+      background: transparent; border: none; padding: 4px;
+      color: var(--muted); font-size: 15px; line-height: 1; border-radius: 6px;
+    }
+    .icon-btn:hover { background: rgba(255,255,255,0.06); color: var(--crisp); }
+    .icon-btn.fav { color: var(--amber); }
+    .sel-check {
+      width: 16px; height: 16px; accent-color: var(--emerald); cursor: pointer;
+    }
+
+    /* Interactive Real Soundwave */
+    .wave-wrap {
+      position: relative; height: 34px; width: 100%;
+      cursor: pointer; border-radius: 6px; overflow: hidden;
+      background: rgba(8, 12, 20, 0.55);
+      padding: 4px 5px;
+      user-select: none;
+    }
+    .wave-layer {
+      position: absolute; inset: 4px 5px;
+      display: flex; align-items: center; gap: 2px;
+      pointer-events: none;
+    }
+    .wave-bar {
+      flex: 1; border-radius: 99px;
+      background: rgba(148, 163, 184, 0.28);
+      min-height: 3px;
+      transition: background 0.12s;
+    }
+    .wave-wrap:hover .wave-base .wave-bar { background: rgba(148, 163, 184, 0.45); }
+    .wave-played-clip {
+      position: absolute; inset: 4px 5px;
+      overflow: hidden; width: 0%;
+      pointer-events: none;
+    }
+    .wave-played-inner {
+      display: flex; align-items: center; gap: 2px;
+      height: 100%;
+      width: 100%;
+    }
+    .wave-played-inner .wave-bar {
+      background: linear-gradient(180deg, var(--turbo), var(--emerald));
+      box-shadow: 0 0 6px rgba(0, 240, 255, 0.35);
+    }
+
+    /* Video preview inside card */
+    .vid-wrap {
+      position: relative; border-radius: 9px; overflow: hidden;
+      background: #060911; aspect-ratio: 16 / 9; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .vid-wrap video {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .vid-overlay {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      background: rgba(11,15,25,0.28); transition: opacity 0.15s; pointer-events: none;
+    }
+    .vid-overlay span {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(11,15,25,0.82); border: 1.5px solid var(--turbo);
+      color: var(--turbo); display: grid; place-items: center; font-size: 16px;
+    }
+    .card.playing .vid-overlay { opacity: 0; }
+    .badge.indian { background: rgba(249,115,22,0.16); color: #FB923C; }
+    .badge.vid { background: rgba(236,72,153,0.16); color: #F472B6; }
+
+    /* Footer row of card */
+    .card-foot {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .badges { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
+    .badge {
+      font-size: 10px; font-weight: 600; padding: 3px 7px; border-radius: 6px;
+      white-space: nowrap;
+    }
+    .badge.cc0 { background: var(--emerald-soft); color: var(--emerald); }
+    .badge.remotion { background: var(--turbo-soft); color: var(--turbo); }
+    .badge.memes { background: var(--purple-soft); color: var(--purple); }
+    .badge.cat { background: rgba(148,163,184,0.12); color: var(--muted); }
+
+    .dl-link {
+      display: inline-flex; align-items: center; gap: 4px;
+      text-decoration: none; font-size: 11.5px; font-weight: 600;
+      color: var(--void); background: var(--crisp);
+      padding: 5px 10px; border-radius: 7px; flex-shrink: 0;
+      transition: 0.15s;
+    }
+    .dl-link:hover { background: var(--turbo); }
+
+    /* Floating Batch Download Bar */
+    .batch-bar {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(120px);
+      background: rgba(19, 26, 42, 0.96); backdrop-filter: blur(14px);
+      border: 1px solid var(--turbo);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6), 0 0 24px rgba(0,240,255,0.14);
+      border-radius: 14px; padding: 10px 16px;
+      display: flex; align-items: center; gap: 12px; z-index: 50;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      max-width: calc(100vw - 24px); flex-wrap: wrap;
+    }
+    .batch-bar.show { transform: translateX(-50%) translateY(0); }
+    .batch-count { font-size: 13px; font-weight: 600; color: var(--crisp); }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 24px 48px;
+      color: var(--muted); font-size: 12.5px;
+      max-width: 1320px; margin: 0 auto;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    }
+    footer a { color: var(--turbo); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    .toast {
+      position: fixed; top: 72px; right: 20px;
+      background: var(--surface-2); border: 1px solid var(--turbo);
+      color: var(--crisp); padding: 10px 14px; border-radius: 10px;
+      font-size: 12.5px; z-index: 60; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+
+    /* MCP Modal */
+    .mcp-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--turbo-soft); color: var(--turbo);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .mcp-btn:hover { background: var(--turbo); color: var(--void); border-color: var(--turbo); }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(5, 8, 15, 0.78); backdrop-filter: blur(8px);
+      display: none; place-items: center; padding: 18px;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--turbo);
+      border-radius: 16px; max-width: 620px; width: 100%;
+      padding: 22px 24px; box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 10px;
+    }
+    .modal h2 {
+      margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; color: var(--crisp);
+    }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--muted); line-height: 1.5; }
+    .code-box {
+      background: #080C14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px;
+      color: var(--turbo); overflow-x: auto; margin: 10px 0 14px; white-space: pre;
+    }
+    .tool-list {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 16px;
+    }
+    .tool-item {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 11.5px; color: var(--muted);
+    }
+    .tool-item code { display: block; color: var(--crisp); font-family: 'JetBrains Mono', monospace; margin-bottom: 3px; }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+    @media (max-width: 640px) {
+      .navbar { padding: 12px 14px; }
+      .hero, .toolbar, .meta-strip, .grid { padding-left: 14px; padding-right: 14px; }
+      .vol-control { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="navbar">
+  <a class="brand" href="/">
+    <img src="/brand/soupup-symbol-transparent-cyan.svg" alt="soupup.ai logo" />
+    <span class="wordmark">soupup<span class="ai">.ai</span><span class="sub">SFX</span></span>
+  </a>
+  <div class="nav-pills">
+    <span class="free-pill"><span class="dot"></span> 100% Freeware · Zero Ads · No Login</span>
+    <button class="mcp-btn" id="openMcpBtn">⚡ MCP for AI Agents</button>
+    <a class="nav-link" href="https://soupup.ai" target="_blank" rel="noopener">soupup.ai ↗</a>
+    <a class="nav-link" href="https://studio.soupup.ai" target="_blank" rel="noopener">Studio ↗</a>
+  </div>
+</nav>
+
+<section class="hero">
+  <div class="hero-grid">
+    <div>
+      <h1>Curated SFX &amp; Indian Meme Videos for Reels &amp; YouTube</h1>
+      <p>Instant audition, inline MP4 previews, 1-click WAV/MP3/MP4 downloads, and custom ZIP packs. Zero ads, zero paywalls, zero sign-ups — built as a free public tool for creators and editors.</p>
+    </div>
+    <div class="hero-stats">
+      <span><strong id="statTotal">506</strong> assets</span>
+      <span><strong id="statVids">40</strong> meme videos</span>
+      <span><strong id="statCC0">320</strong> CC0 public domain</span>
+      <span><strong>0</strong> ads</span>
+    </div>
+  </div>
+</section>
+
+<div class="toolbar-wrap">
+  <div class="toolbar">
+    <div class="toolbar-row">
+      <div class="search-box">
+        <input id="search" type="search" placeholder="Search vine boom, whoosh, 808, shutter, glitch..." autocomplete="off" />
+        <kbd>/</kbd>
+      </div>
+      <select id="catSelect" aria-label="Category filter">
+        <option value="ALL">All Categories</option>
+      </select>
+      <button id="cc0Btn" class="cc0-toggle" title="Show only CC0 1.0 Public Domain commercial-safe sounds">✓ CC0 Safe Only</button>
+      <button id="playAllBtn">▶ Auto-Audition</button>
+      <button id="zipFilteredBtn" class="btn-cyan" title="Bundle all currently shown sounds into one ZIP">↓ Download Filtered (.zip)</button>
+    </div>
+
+    <div class="toolbar-row">
+      <button class="pack-btn active" data-pack="ALL">All (506)</button>
+      <button class="pack-btn" data-pack="indian-sfx">Indian SFX (83)</button>
+      <button class="pack-btn" data-pack="indian-videos">Indian Meme Videos (40)</button>
+      <button class="pack-btn" data-pack="remotion">Trending Reels/YT (32)</button>
+      <button class="pack-btn" data-pack="wyzowl">Studio CC0 Kit (320)</button>
+      <button class="pack-btn" data-pack="memes">Global Memes (31)</button>
+      <button class="pack-btn" data-pack="FAVS">★ Favorites (<span id="favCount">0</span>)</button>
+      <div class="vol-control">
+        VOL <input id="vol" type="range" min="0" max="1" step="0.05" value="0.85" aria-label="Volume" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="meta-strip">
+  <div id="countLabel">Loading curated SFX library...</div>
+  <div>Now Playing: <span id="nowPlaying">Click any sound or press Space</span></div>
+</div>
+
+<main class="grid" id="grid">
+  <noscript>
+    <div style="grid-column:1/-1;padding:20px;background:#131A2A;border:1px solid #25334D;border-radius:12px;color:#E2E8F0;line-height:1.6;">
+      <h2>soupup.ai SFX — 506 Free Normalized Sound Effects &amp; Indian Meme Videos</h2>
+      <p>Zero-ads public SFX library (320 CC0 Public Domain WAVs, 83 Trending Indian SFX MP3s, 40 Indian Meme Video MP4s, 32 Remotion Reels/YT WAVs, 31 Global Meme MP3s). Enable JavaScript for interactive waveforms and ZIP downloads, or access machine-readable endpoints directly:</p>
+      <ul>
+        <li><a href="/mcp">Remote MCP Server (https://sfx.soupup.ai/mcp)</a></li>
+        <li><a href="/llms.txt">AI Agent Docs (/llms.txt)</a> &amp; <a href="/llms-full.txt">Full 506-Asset Index (/llms-full.txt)</a></li>
+        <li><a href="/api/search?q=whoosh">REST Search API (/api/search)</a> &amp; <a href="/manifest.json">JSON Manifest (/manifest.json)</a></li>
+      </ul>
+    </div>
+  </noscript>
+</main>
+
+<div class="batch-bar" id="batchBar">
+  <span class="batch-count"><span id="selCount">0</span> selected</span>
+  <button id="zipSelectedBtn" class="btn-cyan">↓ Download Selected (.zip)</button>
+  <button id="clearSelBtn">Clear</button>
+</div>
+
+<footer>
+  <div>
+    <strong>soupup.ai SFX</strong> — Free public creator utility. No ads, no popups, no account walls.
+  </div>
+  <div>
+    Open-source &amp; curated credits:
+    <a href="https://github.com/wyzowl/sfx-kit" target="_blank" rel="noopener">wyzowl/sfx-kit (CC0 1.0)</a> ·
+    <a href="https://www.remotion.dev/docs/sfx" target="_blank" rel="noopener">@remotion/sfx</a> ·
+    <a href="https://www.myinstants.com/en/index/in/" target="_blank" rel="noopener">MyInstants India</a> ·
+    <a href="https://indianmemetemplates.com/" target="_blank" rel="noopener">IndianMemeTemplates</a> ·
+    <a href="https://github.com/Lexz-08/YouTube-Memes" target="_blank" rel="noopener">Lexz-08/YouTube-Memes</a>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="mcpModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>⚡ Connect soupup.ai SFX via MCP</h2>
+      <button id="closeMcpBtn" style="padding:4px 10px;">✕</button>
+    </div>
+    <p>Let AI video-making agents (Antigravity, Claude, Cursor, Windsurf, OpenCode, Remotion/FFmpeg pipelines) search, audition metadata, and fetch direct EBU R128 normalized WAV/MP3/MP4 URLs — <strong>zero auth, 100% public freeware</strong>.</p>
+    <div class="code-box" id="mcpConfigCode">{
+  "mcpServers": {
+    "soupup-sfx": {
+      "url": "https://sfx.soupup.ai/mcp"
+    }
+  }
+}</div>
+    <div class="tool-list">
+      <div class="tool-item"><code>search_sfx</code>Search 506 SFX &amp; MP4s by query, pack, CC0, or max duration.</div>
+      <div class="tool-item"><code>recommend_sfx_for_scene</code>Pick SFX for transitions, punchlines, hooks, Indian comedy, etc.</div>
+      <div class="tool-item"><code>list_categories</code>Browse all 5 packs &amp; 32 categories with counts &amp; licenses.</div>
+      <div class="tool-item"><code>get_asset_details</code>Get direct URL + FFmpeg &amp; Remotion code snippets.</div>
+    </div>
+    <div class="modal-actions">
+      <button id="copyMcpUrlBtn">Copy Endpoint URL</button>
+      <button id="copyMcpJsonBtn" class="btn-cyan">Copy MCP Config JSON</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Minimal zero-dependency ZIP builder (Store method, instant client-side bundling)
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(buf) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function buildZip(files) {
+  const enc = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const f of files) {
+    const nameBytes = enc.encode(f.name);
+    const data = f.data;
+    const crc = crc32(data);
+    const len = data.length;
+
+    const lh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true); // store
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, len, true);
+    lv.setUint32(22, len, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lh.set(nameBytes, 30);
+
+    localParts.push(lh, data);
+
+    const ch = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(ch.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, len, true);
+    cv.setUint32(24, len, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    ch.set(nameBytes, 46);
+
+    centralParts.push(ch);
+    offset += lh.length + len;
+  }
+
+  let cdSize = 0;
+  for (const c of centralParts) cdSize += c.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+
+  return new Blob([...localParts, ...centralParts, eocd], { type: "application/zip" });
+}
+
+// App State
+let allItems = [];
+let filtered = [];
+let currentPack = "ALL";
+let currentCat = "ALL";
+let cc0Only = false;
+let currentAudio = null;
+let currentCard = null;
+let rafId = null;
+let autoPlaying = false;
+let autoIdx = 0;
+
+const favs = new Set(JSON.parse(localStorage.getItem("soupup_sfx_favs") || "[]"));
+const selected = new Set();
+
+const grid = document.getElementById("grid");
+const searchEl = document.getElementById("search");
+const catSelect = document.getElementById("catSelect");
+const cc0Btn = document.getElementById("cc0Btn");
+const volEl = document.getElementById("vol");
+const nowPlayingEl = document.getElementById("nowPlaying");
+const countLabel = document.getElementById("countLabel");
+const favCountEl = document.getElementById("favCount");
+const batchBar = document.getElementById("batchBar");
+const selCountEl = document.getElementById("selCount");
+const toastEl = document.getElementById("toast");
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+
+const playAllBtn = document.getElementById("playAllBtn");
+
+function setAutoBtnState(active) {
+  playAllBtn.classList.toggle("active", active);
+  playAllBtn.textContent = active ? "■ Stop Audition" : "▶ Auto-Audition";
+}
+
+function stopAudio() {
+  autoPlaying = false;
+  setAutoBtnState(false);
+  cancelAnimationFrame(rafId);
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if (currentCard) {
+    currentCard.classList.remove("playing");
+    const btn = currentCard.querySelector(".play-btn");
+    if (btn) btn.textContent = "▶";
+    const fill = currentCard.querySelector(".wave-played-clip");
+    if (fill) fill.style.width = "0%";
+    currentCard = null;
+  }
+  nowPlayingEl.textContent = "Stopped";
+}
+
+function playItem(item, cardEl, onEnd, seekRatio = null) {
+  const sameCard = currentCard === cardEl && currentAudio && !currentAudio.paused;
+  if (sameCard && seekRatio !== null && currentAudio.duration) {
+    currentAudio.currentTime = seekRatio * currentAudio.duration;
+    return;
+  }
+  cancelAnimationFrame(rafId);
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
+  }
+  if (currentCard) {
+    currentCard.classList.remove("playing");
+    const oldBtn = currentCard.querySelector(".play-btn");
+    if (oldBtn) oldBtn.textContent = "▶";
+    const oldFill = currentCard.querySelector(".wave-played-clip");
+    if (oldFill) oldFill.style.width = "0%";
+  }
+  if (sameCard && !onEnd && seekRatio === null) {
+    currentCard = null;
+    nowPlayingEl.textContent = "Paused";
+    return;
+  }
+
+  let media;
+  if (item.type === "video" && cardEl) {
+    media = cardEl.querySelector("video");
+    media.currentTime = 0;
+  } else {
+    media = new Audio(encodeURI(item.url) + "?v=2");
+  }
+  media.volume = parseFloat(volEl.value);
+  currentAudio = media;
+  currentCard = cardEl;
+  if (cardEl) {
+    cardEl.classList.add("playing");
+    const btn = cardEl.querySelector(".play-btn");
+    if (btn) btn.textContent = "■";
+  }
+  nowPlayingEl.textContent = `${item.name} (${item.dur ? item.dur + "s" : item.ext})`;
+
+  if (seekRatio !== null) {
+    const applySeek = () => {
+      if (media.duration) media.currentTime = seekRatio * media.duration;
+    };
+    if (media.readyState >= 1) applySeek();
+    else media.addEventListener("loadedmetadata", applySeek, { once: true });
+  }
+
+  function tick() {
+    if (!currentAudio || currentAudio !== media) return;
+    if (media.duration && cardEl) {
+      const pct = Math.min(100, (media.currentTime / media.duration) * 100);
+      const wrap = cardEl.querySelector(".wave-wrap");
+      const clip = cardEl.querySelector(".wave-played-clip");
+      const inner = cardEl.querySelector(".wave-played-inner");
+      if (wrap && clip && inner) {
+        const innerW = wrap.clientWidth - 10;
+        inner.style.width = innerW + "px";
+        clip.style.width = (innerW * pct / 100) + "px";
+      }
+    }
+    if (!media.paused && !media.ended) rafId = requestAnimationFrame(tick);
+  }
+
+  media.onplay = () => { rafId = requestAnimationFrame(tick); };
+  media.onended = () => {
+    cancelAnimationFrame(rafId);
+    if (currentCard === cardEl && cardEl) {
+      cardEl.classList.remove("playing");
+      const btn = cardEl.querySelector(".play-btn");
+      if (btn) btn.textContent = "▶";
+      const fill = cardEl.querySelector(".wave-played-clip");
+      if (fill) fill.style.width = "0%";
+      currentCard = null;
+    }
+    if (onEnd) onEnd();
+  };
+  media.onerror = () => {
+    showToast(`Could not load ${item.file}`);
+    if (onEnd) onEnd();
+  };
+  media.play().catch(() => {});
+}
+
+function updateBatchBar() {
+  selCountEl.textContent = selected.size;
+  batchBar.classList.toggle("show", selected.size > 0);
+}
+
+function updateCategories() {
+  const counts = {};
+  for (const it of allItems) {
+    if (currentPack !== "ALL" && currentPack !== "FAVS" && it.packId !== currentPack) continue;
+    if (cc0Only && !it.cc0) continue;
+    counts[it.category] = (counts[it.category] || 0) + 1;
+  }
+  const cats = Object.keys(counts).sort();
+  catSelect.innerHTML = `<option value="ALL">All Categories (${cats.length})</option>` +
+    cats.map(c => `<option value="${c}">${c} (${counts[c]})</option>`).join("");
+  currentCat = "ALL";
+}
+
+function render() {
+  const q = searchEl.value.trim().toLowerCase();
+  filtered = allItems.filter(it => {
+    if (currentPack === "FAVS" && !favs.has(it.id)) return false;
+    if (currentPack !== "ALL" && currentPack !== "FAVS" && it.packId !== currentPack) return false;
+    if (cc0Only && !it.cc0) return false;
+    if (currentCat !== "ALL" && it.category !== currentCat) return false;
+    if (q && !(it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q) || it.file.toLowerCase().includes(q))) return false;
+    return true;
+  });
+
+  favCountEl.textContent = favs.size;
+  countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} curated sounds`;
+
+  grid.innerHTML = "";
+  const frag = document.createDocumentFragment();
+  filtered.forEach(it => {
+    const card = document.createElement("div");
+    const isSel = selected.has(it.id);
+    const isFav = favs.has(it.id);
+    card.className = "card" + (isSel ? " selected" : "");
+
+    const licCls = it.cc0 ? "badge cc0"
+      : it.packId === "indian-sfx" ? "badge indian"
+      : it.packId === "indian-videos" ? "badge vid"
+      : it.packId === "remotion" ? "badge remotion" : "badge memes";
+    const durTxt = it.dur != null ? `${it.dur.toFixed(2)}s` : "";
+    const sizeTxt = it.kb >= 1024 ? `${(it.kb / 1024).toFixed(1)} MB` : `${it.kb} KB`;
+
+    const vidBlock = it.type === "video" ? `
+      <div class="vid-wrap">
+        <video src="${encodeURI(it.url)}?v=2#t=0.1" preload="metadata" playsinline></video>
+        <div class="vid-overlay"><span>▶</span></div>
+      </div>` : "";
+
+    const wfHex = it.wf || "4444444444444444444444444444444444444444";
+    const barsHtml = Array.from(wfHex).map(ch => {
+      const pct = Math.max(12, Math.round((parseInt(ch, 16) / 15) * 100));
+      return `<span class="wave-bar" style="height:${pct}%"></span>`;
+    }).join("");
+
+    card.innerHTML = `
+      ${vidBlock}
+      <div class="card-top">
+        <button class="play-btn" title="Play / Stop">▶</button>
+        <div class="title-wrap">
+          <div class="card-title" title="${it.name}">${it.name}</div>
+          <div class="card-sub">
+            <span>${it.ext}</span>
+            ${durTxt ? `<span>· ${durTxt}</span>` : ""}
+            <span>· ${sizeTxt}</span>
+          </div>
+        </div>
+        <div class="top-icons">
+          <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
+          <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
+        </div>
+      </div>
+      <div class="wave-wrap" title="Click anywhere on waveform to play or scrub">
+        <div class="wave-layer wave-base">${barsHtml}</div>
+        <div class="wave-played-clip"><div class="wave-played-inner">${barsHtml}</div></div>
+      </div>
+      <div class="card-foot">
+        <div class="badges">
+          <span class="${licCls}">${it.license}</span>
+          <span class="badge cat">${it.category}</span>
+        </div>
+        <a class="dl-link" href="${encodeURI(it.url)}?dl=1&v=2" download="${it.file}" title="Direct 1-click download">↓ ${it.ext}</a>
+      </div>
+    `;
+
+    const triggerPlay = () => {
+      autoPlaying = false;
+      setAutoBtnState(false);
+      playItem(it, card);
+    };
+    card.querySelector(".play-btn").addEventListener("click", triggerPlay);
+    card.querySelector(".title-wrap").addEventListener("click", triggerPlay);
+    card.querySelector(".wave-wrap").addEventListener("click", (e) => {
+      autoPlaying = false;
+      setAutoBtnState(false);
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      playItem(it, card, null, ratio);
+    });
+    const vw = card.querySelector(".vid-wrap");
+    if (vw) vw.addEventListener("click", triggerPlay);
+
+    card.querySelector(".fav-btn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (favs.has(it.id)) favs.delete(it.id); else favs.add(it.id);
+      localStorage.setItem("soupup_sfx_favs", JSON.stringify([...favs]));
+      render();
+    });
+
+    card.querySelector(".sel-check").addEventListener("change", (e) => {
+      if (e.target.checked) selected.add(it.id); else selected.delete(it.id);
+      card.classList.toggle("selected", e.target.checked);
+      updateBatchBar();
+    });
+
+    frag.appendChild(card);
+  });
+  grid.appendChild(frag);
+}
+
+async function downloadZipForItems(items, zipName, btnEl) {
+  if (!items.length) return showToast("No sounds to download.");
+  if (items.length > 80) {
+    const ok = confirm(`Bundle ${items.length} sounds into one ZIP? (May take a few seconds to fetch.)`);
+    if (!ok) return;
+  }
+  const origText = btnEl.textContent;
+  btnEl.disabled = true;
+  try {
+    const files = [];
+    for (let i = 0; i < items.length; i++) {
+      btnEl.textContent = `Fetching ${i + 1}/${items.length}...`;
+      const it = items[i];
+      const resp = await fetch(encodeURI(it.url) + "?v=2");
+      const arr = new Uint8Array(await resp.arrayBuffer());
+      files.push({ name: `${it.category}/${it.file}`, data: arr });
+    }
+    btnEl.textContent = "Building ZIP...";
+    const blob = buildZip(files);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = zipName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast(`Downloaded ${zipName} (${files.length} sounds)`);
+  } catch (err) {
+    console.error(err);
+    showToast("ZIP build failed — try fewer files.");
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = origText;
+  }
+}
+
+document.querySelectorAll(".pack-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".pack-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentPack = btn.dataset.pack;
+    updateCategories();
+    render();
+  });
+});
+
+cc0Btn.addEventListener("click", () => {
+  cc0Only = !cc0Only;
+  cc0Btn.classList.toggle("active", cc0Only);
+  updateCategories();
+  render();
+});
+
+catSelect.addEventListener("change", () => {
+  currentCat = catSelect.value;
+  render();
+});
+searchEl.addEventListener("input", render);
+volEl.addEventListener("input", () => {
+  if (currentAudio) currentAudio.volume = parseFloat(volEl.value);
+});
+playAllBtn.addEventListener("click", () => {
+  if (autoPlaying || (currentAudio && !currentAudio.paused)) {
+    stopAudio();
+    return;
+  }
+  if (!filtered.length) return;
+  stopAudio();
+  autoPlaying = true;
+  setAutoBtnState(true);
+  autoIdx = 0;
+  function next() {
+    if (!autoPlaying || autoIdx >= filtered.length) {
+      autoPlaying = false;
+      setAutoBtnState(false);
+      return;
+    }
+    const it = filtered[autoIdx];
+    const card = grid.children[autoIdx];
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    autoIdx++;
+    playItem(it, card, () => { if (autoPlaying) setTimeout(next, 240); });
+  }
+  next();
+});
+
+document.getElementById("zipFilteredBtn").addEventListener("click", (e) => {
+  const tag = currentCat !== "ALL" ? currentCat : currentPack !== "ALL" ? currentPack : "curated";
+  downloadZipForItems(filtered, `soupup-sfx-${tag}.zip`, e.target);
+});
+
+document.getElementById("zipSelectedBtn").addEventListener("click", (e) => {
+  const items = allItems.filter(it => selected.has(it.id));
+  downloadZipForItems(items, `soupup-sfx-custom-${items.length}.zip`, e.target);
+});
+
+document.getElementById("clearSelBtn").addEventListener("click", () => {
+  selected.clear();
+  updateBatchBar();
+  render();
+});
+
+// Keyboard shortcuts
+document.addEventListener("keydown", (e) => {
+  if (e.key === "/" && document.activeElement !== searchEl) {
+    e.preventDefault();
+    searchEl.focus();
+  } else if (e.key === "Escape") {
+    stopAudio();
+    searchEl.blur();
+  } else if (e.code === "Space" && document.activeElement !== searchEl) {
+    e.preventDefault();
+    if (currentAudio && !currentAudio.paused) stopAudio();
+    else if (filtered.length) playItem(filtered[0], grid.children[0]);
+  }
+});
+
+// MCP modal wiring
+const mcpModal = document.getElementById("mcpModal");
+document.getElementById("openMcpBtn").addEventListener("click", () => mcpModal.classList.add("open"));
+document.getElementById("closeMcpBtn").addEventListener("click", () => mcpModal.classList.remove("open"));
+mcpModal.addEventListener("click", (e) => { if (e.target === mcpModal) mcpModal.classList.remove("open"); });
+document.getElementById("copyMcpUrlBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText("https://sfx.soupup.ai/mcp");
+  showToast("Copied https://sfx.soupup.ai/mcp");
+});
+document.getElementById("copyMcpJsonBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText(document.getElementById("mcpConfigCode").textContent);
+  showToast("Copied MCP JSON config!");
+});
+
+fetch("/manifest.json")
+  .then(r => r.json())
+  .then(data => {
+    allItems = data;
+    document.getElementById("statTotal").textContent = data.length;
+    document.getElementById("statVids").textContent = data.filter(d => d.type === "video").length;
+    document.getElementById("statCC0").textContent = data.filter(d => d.cc0).length;
+
+    // Support SEO deep-link query params (?pack=..., ?q=..., ?cc0=1, ?cat=...)
+    const sp = new URLSearchParams(location.search);
+    if (sp.get("cc0") === "1") {
+      cc0Only = true;
+      cc0Btn.classList.add("active");
+    }
+    if (sp.get("pack")) {
+      const targetPack = sp.get("pack");
+      const btn = document.querySelector(`.pack-btn[data-pack="${targetPack}"]`);
+      if (btn) {
+        document.querySelectorAll(".pack-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentPack = targetPack;
+      }
+    }
+    updateCategories();
+    if (sp.get("cat")) {
+      catSelect.value = sp.get("cat");
+      currentCat = catSelect.value;
+    }
+    if (sp.get("q")) {
+      searchEl.value = sp.get("q");
+    }
+    render();
+  });
+</script>
+</body>
+</html>

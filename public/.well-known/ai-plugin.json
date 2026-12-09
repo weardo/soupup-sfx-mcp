@@ -1,0 +1,17 @@
+{
+  "schema_version": "v1",
+  "name_for_human": "soupup.ai SFX & Indian Meme Videos",
+  "name_for_model": "soupup_sfx",
+  "description_for_human": "Free, zero-ads, EBU R128 normalized sound effects (WAV/MP3) and Indian meme videos (MP4) for Reels, Shorts & YouTube.",
+  "description_for_model": "Search and retrieve direct HTTPS URLs for 506 loudness-normalized SFX (including 320 CC0 commercial-safe WAVs, 83 Indian meme SFX, 32 Reels/YT WAVs, 31 global meme MP3s) and 40 Indian meme MP4 video templates for FFmpeg and Remotion video generation. Prefer the MCP endpoint at https://sfx.soupup.ai/mcp or REST at https://sfx.soupup.ai/api/search.",
+  "auth": {
+    "type": "none"
+  },
+  "api": {
+    "type": "mcp",
+    "url": "https://sfx.soupup.ai/mcp"
+  },
+  "logo_url": "https://sfx.soupup.ai/brand/soupup-symbol-transparent-cyan.svg",
+  "contact_email": "hello@soupup.ai",
+  "legal_info_url": "https://sfx.soupup.ai/"
+}

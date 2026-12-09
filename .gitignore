@@ -1,0 +1,6 @@
+# Keep repo lean & fast-cloning; media binaries are hosted live on Cloudflare Edge (https://sfx.soupup.ai)
+public/audio/
+public/video/
+.wrangler/
+node_modules/
+.DS_Store

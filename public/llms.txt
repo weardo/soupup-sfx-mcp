@@ -1,0 +1,37 @@
+# soupup.ai SFX — Free Public Sound Effects & Indian Meme Video MCP Server
+
+> Free, zero-auth, zero-ads library of 506 EBU R128 loudness-normalized (-14 LUFS / -1.5 dBFS peak) sound effects (WAV/MP3) and Indian meme video templates (MP4) built for Instagram Reels, YouTube Shorts, video editors, and AI video-making agents (FFmpeg, Remotion, CapCut, Premiere).
+
+## Connect via MCP (Model Context Protocol — Zero Auth)
+- **Endpoint (Streamable HTTP / JSON-RPC 2.0):** `https://sfx.soupup.ai/mcp`
+- **Discovery Manifest:** `https://sfx.soupup.ai/.well-known/mcp.json`
+- **REST Search Fallback (no MCP required):** `https://sfx.soupup.ai/api/search?q=whoosh&cc0=1&limit=10`
+- **Full JSON Catalog:** `https://sfx.soupup.ai/manifest.json`
+- **Complete Text Index:** `https://sfx.soupup.ai/llms-full.txt`
+
+### MCP Client Config (Antigravity, Claude, Cursor, Windsurf, OpenCode)
+```json
+{
+  "mcpServers": {
+    "soupup-sfx": {
+      "url": "https://sfx.soupup.ai/mcp"
+    }
+  }
+}
+```
+
+## Available MCP Tools
+- `list_categories`: List all 5 curated packs, 32 categories, asset counts, and licenses.
+- `search_sfx`: Search all 506 assets by `query`, `type` (`audio`|`video`|`all`), `pack`, `category`, `cc0_only`, `max_duration_sec`, `limit`. Returns direct `stream_url` and `download_url`.
+- `recommend_sfx_for_scene`: Get curated assets for video-editing beats (`transition`, `punchline`, `hook`, `tension`, `fail`, `celebration`, `indian_comedy`, `indian_reaction_video`, `glitch`, `money`, `notification`, `bass_drop`, `typing`, `camera`).
+- `get_asset_details`: Get direct CDN URLs plus copy-paste `curl`, Remotion (`<Audio>` / `<OffthreadVideo>`), and FFmpeg overlay snippets.
+
+## Curated Packs (506 Total Assets)
+- **Studio CC0 Kit (`wyzowl`)**: 320 studio WAVs — CC0 1.0 Public Domain (100% commercial-safe, zero attribution required).
+- **Indian SFX (`indian-sfx`)**: 83 trending Indian meme & Reels MP3s (CID, Hera Pheri, Puneet Superstar, Aayein, Abe Sale, Baigan, Chalo, etc.).
+- **Indian Meme Videos (`indian-videos`)**: 40 watermark-free Indian meme reaction MP4 templates (MC Stan, Puneet Superstar, Arjun Kapoor, Aura Farming Kid, etc.).
+- **Trending Reels/YT (`remotion`)**: 32 normalized 44.1kHz WAVs (`vine-boom`, `whoosh`, `whip`, `record-scratch`, `shutter-modern`, `bruh`, `windows-xp-error`, etc.).
+- **Global Memes (`memes`)**: 31 classic YouTube meme MP3s (`INCEPTION`, `RIMSHOT`, `WOW`, `Metal Boom`, `YEET`, etc.).
+
+## Categories (32)
+appear-and-vanish, booms-and-bass, bounce-spin-zoom, celebration, cinematic-hits, data, digital, everyday-props, foley, impacts, indian-meme-videos, indian-trending-sfx, interface, keyboard, logo-stings, mechanical, money, notifications, phone, pops, reverse-whooshes, risers-and-fallers, shape-changes, shimmers, swipes, swishes-and-zips, time, tones, trending-reels-yt, whooshes, writing-and-drawing, youtube-memes

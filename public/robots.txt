@@ -1,0 +1,29 @@
+User-agent: *
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Claude-Web
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://sfx.soupup.ai/sitemap.xml
+# AI Agent / LLM Discovery:
+# https://sfx.soupup.ai/llms.txt
+# https://sfx.soupup.ai/llms-full.txt
+# https://sfx.soupup.ai/mcp

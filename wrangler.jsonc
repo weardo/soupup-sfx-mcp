@@ -1,0 +1,15 @@
+{
+  // soupup.ai SFX — Free, zero-ads public SFX library for Reels, Shorts & YouTube editors
+  "name": "soupup-sfx",
+  "account_id": "a421da34a2fdcfdc51b69da454210e22",
+  "compatibility_date": "2025-11-01",
+  "main": "./worker.js",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/mcp", "/mcp/", "/.well-known/mcp.json", "/api/*", "/audio/*", "/video/*"]
+  },
+  "routes": [
+    { "pattern": "sfx.soupup.ai", "custom_domain": true }
+  ]
+}

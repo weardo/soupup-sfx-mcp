@@ -1,0 +1,26 @@
+{
+  "serverInfo": {
+    "name": "soupup-sfx-mcp",
+    "version": "1.0.0",
+    "title": "soupup.ai SFX & Indian Meme Videos MCP"
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://sfx.soupup.ai/mcp"
+  },
+  "authentication": {
+    "type": "none"
+  },
+  "capabilities": {
+    "tools": [
+      "list_categories",
+      "search_sfx",
+      "recommend_sfx_for_scene",
+      "get_asset_details"
+    ],
+    "resources": [
+      "soupup-sfx://manifest"
+    ]
+  },
+  "documentation": "https://sfx.soupup.ai/llms.txt"
+}
