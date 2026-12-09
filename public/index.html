@@ -93,6 +93,17 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="/brand/soupup-symbol-transparent-cyan.svg" />
+  <!-- Google Analytics 4 (shared soupup.ai property 281590760 for cross-subdomain attribution) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-569FYJ3VJS"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-569FYJ3VJS', { send_page_view: true });
+    function trackEvent(name, params) {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+    }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
@@ -811,7 +822,10 @@ function playItem(item, cardEl, onEnd, seekRatio = null) {
     if (!media.paused && !media.ended) rafId = requestAnimationFrame(tick);
   }
 
-  media.onplay = () => { rafId = requestAnimationFrame(tick); };
+  media.onplay = () => {
+    rafId = requestAnimationFrame(tick);
+    trackEvent("sfx_play", { asset_id: item.id, asset_pack: item.packId, asset_type: item.type });
+  };
   media.onended = () => {
     cancelAnimationFrame(rafId);
     if (currentCard === cardEl && cardEl) {
@@ -937,6 +951,10 @@ function render() {
     const vw = card.querySelector(".vid-wrap");
     if (vw) vw.addEventListener("click", triggerPlay);
 
+    card.querySelector(".dl-link").addEventListener("click", () => {
+      trackEvent("sfx_download", { asset_id: it.id, asset_pack: it.packId, asset_type: it.type });
+    });
+
     card.querySelector(".fav-btn").addEventListener("click", (e) => {
       e.stopPropagation();
       if (favs.has(it.id)) favs.delete(it.id); else favs.add(it.id);
@@ -982,6 +1000,7 @@ async function downloadZipForItems(items, zipName, btnEl) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     showToast(`Downloaded ${zipName} (${files.length} sounds)`);
+    trackEvent("sfx_zip_download", { zip_name: zipName, file_count: files.length });
   } catch (err) {
     console.error(err);
     showToast("ZIP build failed — try fewer files.");
@@ -1074,16 +1093,21 @@ document.addEventListener("keydown", (e) => {
 
 // MCP modal wiring
 const mcpModal = document.getElementById("mcpModal");
-document.getElementById("openMcpBtn").addEventListener("click", () => mcpModal.classList.add("open"));
+document.getElementById("openMcpBtn").addEventListener("click", () => {
+  mcpModal.classList.add("open");
+  trackEvent("mcp_modal_open");
+});
 document.getElementById("closeMcpBtn").addEventListener("click", () => mcpModal.classList.remove("open"));
 mcpModal.addEventListener("click", (e) => { if (e.target === mcpModal) mcpModal.classList.remove("open"); });
 document.getElementById("copyMcpUrlBtn").addEventListener("click", () => {
   navigator.clipboard.writeText("https://sfx.soupup.ai/mcp");
   showToast("Copied https://sfx.soupup.ai/mcp");
+  trackEvent("mcp_config_copy", { kind: "url" });
 });
 document.getElementById("copyMcpJsonBtn").addEventListener("click", () => {
   navigator.clipboard.writeText(document.getElementById("mcpConfigCode").textContent);
   showToast("Copied MCP JSON config!");
+  trackEvent("mcp_config_copy", { kind: "json" });
 });
 
 fetch("/manifest.json")

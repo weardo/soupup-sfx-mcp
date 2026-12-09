@@ -297,7 +297,65 @@ async function handleToolCall(name, args, env, origin) {
   throw new Error(`Unknown tool: ${name}`);
 }
 
-async function handleMcpPost(request, env, origin) {
+function logEvent(env, ctx, kind, name, detail, request, clientOverride = null) {
+  if (!env.DB) return;
+  const ua = (request.headers.get("User-Agent") || "").slice(0, 120);
+  const client = (clientOverride || ua || "unknown").slice(0, 120);
+  const country = request.cf?.country || "XX";
+  const p = env.DB.prepare(
+    "INSERT INTO events (kind, name, detail, client, country) VALUES (?, ?, ?, ?, ?)"
+  )
+    .bind(kind, name || "", (detail || "").slice(0, 160), client, country)
+    .run()
+    .catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+}
+
+async function handleStats(env) {
+  if (!env.DB) {
+    return new Response(JSON.stringify({ error: "DB not bound" }), {
+      status: 500,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  const [totals, byTool, topClients, topQueries, topDownloads, daily] = await Promise.all([
+    env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
+    env.DB.prepare(
+      "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 15"
+    ).all(),
+    env.DB.prepare(
+      "SELECT client, COUNT(*) AS count FROM events WHERE kind IN ('mcp_init','mcp_tool') GROUP BY client ORDER BY count DESC LIMIT 15"
+    ).all(),
+    env.DB.prepare(
+      "SELECT detail AS query, COUNT(*) AS count FROM events WHERE detail != '' AND kind IN ('mcp_tool','rest_search') GROUP BY detail ORDER BY count DESC LIMIT 20"
+    ).all(),
+    env.DB.prepare(
+      "SELECT name AS asset, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name ORDER BY count DESC LIMIT 20"
+    ).all(),
+    env.DB.prepare(
+      "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
+    ).all(),
+  ]);
+
+  return new Response(
+    JSON.stringify(
+      {
+        service: "soupup-sfx",
+        totals: totals.results,
+        mcp_by_tool: byTool.results,
+        top_mcp_clients: topClients.results,
+        top_queries_and_moments: topQueries.results,
+        top_downloads: topDownloads.results,
+        last_7_days: daily.results,
+      },
+      null,
+      2
+    ),
+    { status: 200, headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }) }
+  );
+}
+
+async function handleMcpPost(request, env, ctx, origin) {
   let body;
   try {
     body = await request.json();
@@ -313,6 +371,10 @@ async function handleMcpPost(request, env, origin) {
   }
 
   if (method === "initialize") {
+    const cName = params?.clientInfo?.name
+      ? `${params.clientInfo.name}${params.clientInfo.version ? "/" + params.clientInfo.version : ""}`
+      : null;
+    logEvent(env, ctx, "mcp_init", "initialize", params?.protocolVersion || "", request, cName);
     return jsonRpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {
@@ -334,8 +396,11 @@ async function handleMcpPost(request, env, origin) {
   }
 
   if (method === "tools/call") {
+    const a = params.arguments || {};
+    const detail = a.query || a.moment || a.id || a.pack || a.category || "";
+    logEvent(env, ctx, "mcp_tool", params.name || "unknown", String(detail), request);
     try {
-      const data = await handleToolCall(params.name, params.arguments || {}, env, origin);
+      const data = await handleToolCall(params.name, a, env, origin);
       return jsonRpcResult(id, {
         content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
         isError: false,
@@ -381,7 +446,7 @@ async function handleMcpPost(request, env, origin) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = url.origin;
 
@@ -389,10 +454,15 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
+    // Usage stats endpoint (Cloudflare D1 server-side analytics)
+    if (url.pathname === "/api/stats") {
+      return handleStats(env);
+    }
+
     // Remote MCP endpoint (Streamable HTTP JSON-RPC 2.0)
     if (url.pathname === "/mcp" || url.pathname === "/mcp/") {
       if (request.method === "POST") {
-        return handleMcpPost(request, env, origin);
+        return handleMcpPost(request, env, ctx, origin);
       }
       return new Response(
         JSON.stringify(
@@ -431,10 +501,12 @@ export default {
 
     // Simple REST search endpoint for scripts/agents without MCP
     if (url.pathname === "/api/search") {
+      const q = url.searchParams.get("q") || "";
+      logEvent(env, ctx, "rest_search", "search", q, request);
       const data = await handleToolCall(
         "search_sfx",
         {
-          query: url.searchParams.get("q") || "",
+          query: q,
           type: url.searchParams.get("type") || "all",
           pack: url.searchParams.get("pack") || undefined,
           category: url.searchParams.get("category") || undefined,
@@ -462,6 +534,7 @@ export default {
         const rawName = decodeURIComponent(url.pathname.split("/").pop() || "sound.wav");
         const safeName = rawName.replace(/["\\\r\n]/g, "_");
         headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
+        logEvent(env, ctx, "download", url.pathname.replace(/^\/(audio|video)\//, ""), safeName, request);
       }
 
       return new Response(response.body, {

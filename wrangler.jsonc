@@ -9,6 +9,13 @@
     "binding": "ASSETS",
     "run_worker_first": ["/mcp", "/mcp/", "/.well-known/mcp.json", "/api/*", "/audio/*", "/video/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "soupup-sfx-analytics",
+      "database_id": "90ee6d2d-f0a2-4e72-b1ff-7089f6260e64"
+    }
+  ],
   "routes": [
     { "pattern": "sfx.soupup.ai", "custom_domain": true }
   ]
