@@ -7,7 +7,19 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/mcp", "/mcp/", "/.well-known/mcp.json", "/api/*", "/audio/*", "/video/*"]
+    "run_worker_first": [
+      "/mcp",
+      "/mcp/",
+      "/.well-known/*",
+      "/sitemap.xml",
+      "/llms.txt",
+      "/asset/*",
+      "/pack/*",
+      "/category/*",
+      "/api/*",
+      "/audio/*",
+      "/video/*"
+    ]
   },
   "d1_databases": [
     {

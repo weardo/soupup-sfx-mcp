@@ -1,9 +1,19 @@
+import {
+  assetKey,
+  assetSlug,
+  renderAgentCard,
+  renderAssetPage,
+  renderCollectionPage,
+  renderLlmsTxt,
+  renderSitemapXml,
+} from "./seo.js";
+
 const SERVER_INFO = {
   name: "soupup-sfx-mcp",
   version: "1.0.0",
   title: "soupup.ai SFX & Indian Meme Videos MCP",
   description:
-    "Free, zero-auth, EBU R128 normalized SFX & Indian meme video library (506 curated assets) for AI video-making agents (FFmpeg, Remotion, Reels, Shorts, YouTube).",
+    "Free, zero-auth, EBU R128 normalized SFX & Indian meme video library (583+ curated assets) for video editors and AI video-making agents (FFmpeg, Remotion, Reels, Shorts, YouTube).",
 };
 
 const PROTOCOL_VERSION = "2025-03-26";
@@ -386,6 +396,48 @@ async function handleDownloadsBatch(request, env, ctx) {
   });
 }
 
+async function getDownloadCountsMap(env) {
+  if (!env.DB) return { total: 0, counts: {} };
+  const rows = await env.DB.prepare(
+    "SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name"
+  ).all();
+  const counts = {};
+  let total = 0;
+  for (const r of rows.results || []) {
+    const n = Number(r.count || 0);
+    if (r.name && n > 0) {
+      counts[r.name] = n;
+      total += n;
+    }
+  }
+  return { total, counts };
+}
+
+async function handleRequestSubmit(request, env, ctx) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
+      status: 400,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  const query = String(body?.query || "").trim().slice(0, 120);
+  const note = String(body?.note || "").trim().slice(0, 160);
+  if (!query || query.length < 2) {
+    return new Response(JSON.stringify({ error: "Query too short" }), {
+      status: 400,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  logEvent(env, ctx, "request", query, note || query, request);
+  return new Response(JSON.stringify({ ok: true, query }), {
+    status: 200,
+    headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
+  });
+}
+
 async function handleStats(env) {
   if (!env.DB) {
     return new Response(JSON.stringify({ error: "DB not bound" }), {
@@ -393,7 +445,7 @@ async function handleStats(env) {
       headers: corsHeaders({ "Content-Type": "application/json" }),
     });
   }
-  const [totals, byTool, topClients, topQueries, topDownloads, daily] = await Promise.all([
+  const [totals, byTool, topClients, topQueries, topDownloads, daily, zeroSearches, userRequests] = await Promise.all([
     env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
     env.DB.prepare(
       "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 15"
@@ -410,6 +462,12 @@ async function handleStats(env) {
     env.DB.prepare(
       "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
     ).all(),
+    env.DB.prepare(
+      "SELECT LOWER(TRIM(detail)) AS query, COUNT(*) AS count FROM events WHERE kind = 'zero_search' AND detail != '' GROUP BY LOWER(TRIM(detail)) ORDER BY count DESC LIMIT 30"
+    ).all(),
+    env.DB.prepare(
+      "SELECT LOWER(TRIM(name)) AS query, COUNT(*) AS count, MAX(ts) AS last_requested FROM events WHERE kind = 'request' AND name != '' GROUP BY LOWER(TRIM(name)) ORDER BY count DESC, last_requested DESC LIMIT 30"
+    ).all(),
   ]);
 
   return new Response(
@@ -421,6 +479,8 @@ async function handleStats(env) {
         top_mcp_clients: topClients.results,
         top_queries_and_moments: topQueries.results,
         top_downloads: topDownloads.results,
+        zero_result_searches: zeroSearches.results,
+        user_requests: userRequests.results,
         last_7_days: daily.results,
       },
       null,
@@ -476,6 +536,9 @@ async function handleMcpPost(request, env, ctx, origin) {
     logEvent(env, ctx, "mcp_tool", params.name || "unknown", String(detail), request);
     try {
       const data = await handleToolCall(params.name, a, env, origin);
+      if (params.name === "search_sfx" && a?.query && Number(data?.total_matches || 0) === 0) {
+        logEvent(env, ctx, "zero_search", "mcp", String(a.query), request);
+      }
       return jsonRpcResult(id, {
         content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
         isError: false,
@@ -534,12 +597,110 @@ export default {
       return handleStats(env);
     }
 
-    // Per-asset download counts (edge-cached 60s) & ZIP batch download recording
+    // Per-asset download counts (edge-cached 60s), ZIP batch recording & user missing-sound requests
     if (url.pathname === "/api/downloads" && request.method === "GET") {
       return handleDownloadsGet(env);
     }
     if (url.pathname === "/api/downloads/batch" && request.method === "POST") {
       return handleDownloadsBatch(request, env, ctx);
+    }
+    if (url.pathname === "/api/request" && request.method === "POST") {
+      return handleRequestSubmit(request, env, ctx);
+    }
+
+    // Dynamic zero-duplication XML sitemap, llms.txt & A2A agent card (derived from manifest.json)
+    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+      const manifest = await getManifest(env, origin);
+      return new Response(renderSitemapXml(manifest, origin), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, s-maxage=21600",
+        },
+      });
+    }
+
+    if (url.pathname === "/llms.txt" && request.method === "GET") {
+      const manifest = await getManifest(env, origin);
+      return new Response(renderLlmsTxt(manifest, origin), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, s-maxage=21600",
+        },
+      });
+    }
+
+    if (
+      (url.pathname === "/.well-known/agent-card.json" || url.pathname === "/.well-known/agent.json") &&
+      request.method === "GET"
+    ) {
+      const manifest = await getManifest(env, origin);
+      return new Response(JSON.stringify(renderAgentCard(manifest, origin), null, 2), {
+        status: 200,
+        headers: corsHeaders({
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=3600, s-maxage=21600",
+        }),
+      });
+    }
+
+    // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category>
+    if (url.pathname.startsWith("/asset/") && request.method === "GET") {
+      const rawSlug = decodeURIComponent(url.pathname.slice("/asset/".length)).replace(/\/+$/, "");
+      const cleanSlug = rawSlug.replace(/\.[^.]+$/, "");
+      const manifest = await getManifest(env, origin);
+      const found = manifest.find(
+        (it) => assetSlug(it) === cleanSlug || assetKey(it) === rawSlug || it.id === rawSlug
+      );
+      if (!found) {
+        return new Response("Asset not found", { status: 404 });
+      }
+      const { counts } = await getDownloadCountsMap(env);
+      const dlCount = counts[assetKey(found)] || 0;
+      return new Response(renderAssetPage(found, manifest, dlCount, origin), {
+        status: 200,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "public, max-age=300, s-maxage=3600",
+        },
+      });
+    }
+
+    if (url.pathname.startsWith("/pack/") && request.method === "GET") {
+      const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
+      const manifest = await getManifest(env, origin);
+      const items = manifest.filter((it) => it.packId === packId);
+      if (!items.length) return new Response("Pack not found", { status: 404 });
+      const { counts } = await getDownloadCountsMap(env);
+      return new Response(
+        renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest, origin }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=300, s-maxage=3600",
+          },
+        }
+      );
+    }
+
+    if (url.pathname.startsWith("/category/") && request.method === "GET") {
+      const cat = decodeURIComponent(url.pathname.slice("/category/".length)).replace(/\/+$/, "");
+      const manifest = await getManifest(env, origin);
+      const items = manifest.filter((it) => it.category.toLowerCase() === cat.toLowerCase());
+      if (!items.length) return new Response("Category not found", { status: 404 });
+      const { counts } = await getDownloadCountsMap(env);
+      return new Response(
+        renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest, origin }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=300, s-maxage=3600",
+          },
+        }
+      );
     }
 
     // Remote MCP endpoint (Streamable HTTP JSON-RPC 2.0)
@@ -623,6 +784,9 @@ export default {
         env,
         origin
       );
+      if (q.trim() && Number(data?.total_matches || 0) === 0) {
+        logEvent(env, ctx, "zero_search", "rest", q.trim(), request);
+      }
       return new Response(JSON.stringify(data, null, 2), {
         status: 200,
         headers: corsHeaders({ "Content-Type": "application/json" }),

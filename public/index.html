@@ -596,6 +596,16 @@
   <div>
     <strong>soupup.ai SFX</strong> — Free public creator utility. No ads, no popups, no account walls.
   </div>
+  <div style="margin-top:6px;">
+    Browse packs:
+    <a href="/pack/indian-videos">Indian Meme Videos</a> ·
+    <a href="/pack/indian-sfx">Indian SFX</a> ·
+    <a href="/pack/remotion">Trending Reels/YT SFX</a> ·
+    <a href="/pack/wyzowl">Studio CC0 Kit</a> ·
+    <a href="/pack/memes">Global Memes</a> ·
+    <a href="/sitemap.xml">Sitemap</a> ·
+    <a href="/llms.txt">llms.txt</a>
+  </div>
   <div>
     Open-source &amp; curated credits:
     <a href="https://github.com/wyzowl/sfx-kit" target="_blank" rel="noopener">wyzowl/sfx-kit (CC0 1.0)</a> ·
@@ -938,6 +948,31 @@ function render() {
   countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} curated sounds`;
 
   grid.innerHTML = "";
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "grid-column:1/-1;padding:28px 22px;background:var(--surface);border:1px solid var(--border);border-radius:14px;text-align:center;";
+    empty.innerHTML = q.length >= 2
+      ? `<div style="font-size:15px;font-weight:600;color:var(--crisp);">No sounds matched "${q.replace(/[<>&"]/g, "")}" yet</div>
+         <p style="margin:8px auto 14px;color:var(--muted);font-size:13px;max-width:460px;">We add top-requested trending SFX and Indian meme clips every week.</p>
+         <button id="reqMissingBtn" class="btn-cyan" style="padding:9px 16px;font-size:13px;">+ Request "${q.replace(/[<>&"]/g, "")}"</button>`
+      : `<div style="font-size:15px;font-weight:600;color:var(--crisp);">No sounds match your current filters</div>`;
+    grid.appendChild(empty);
+    const reqBtn = empty.querySelector("#reqMissingBtn");
+    if (reqBtn) {
+      reqBtn.addEventListener("click", async () => {
+        reqBtn.disabled = true;
+        reqBtn.textContent = "Requested ✓";
+        trackEvent("sfx_request", { query: q });
+        await fetch("/api/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: q }),
+        }).catch(() => {});
+        showToast(`Saved request for "${q}" — we'll add it soon!`);
+      });
+    }
+    return;
+  }
   const frag = document.createDocumentFragment();
   filtered.forEach(it => {
     const card = document.createElement("div");
@@ -979,6 +1014,7 @@ function render() {
           </div>
         </div>
         <div class="top-icons">
+          <a class="icon-btn" href="/asset/${encodeURI(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
           <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
           <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
         </div>
@@ -1213,6 +1249,19 @@ Promise.all([
     document.getElementById("statTotal").textContent = data.length;
     document.getElementById("statVids").textContent = data.filter(d => d.type === "video").length;
     document.getElementById("statCC0").textContent = data.filter(d => d.cc0).length;
+    // Keep pack pill counts synced automatically from manifest.json
+    const packLabels = {
+      ALL: `All (${data.length})`,
+      "indian-sfx": `Indian SFX (${data.filter(d => d.packId === "indian-sfx").length})`,
+      "indian-videos": `Indian Meme Videos (${data.filter(d => d.packId === "indian-videos").length})`,
+      remotion: `Trending Reels/YT (${data.filter(d => d.packId === "remotion").length})`,
+      wyzowl: `Studio CC0 Kit (${data.filter(d => d.packId === "wyzowl").length})`,
+      memes: `Global Memes (${data.filter(d => d.packId === "memes").length})`,
+    };
+    document.querySelectorAll(".pack-btn[data-pack]").forEach((btn) => {
+      const k = btn.dataset.pack;
+      if (packLabels[k]) btn.textContent = packLabels[k];
+    });
 
     // Support SEO deep-link query params (?pack=..., ?q=..., ?cc0=1, ?cat=..., ?sort=...)
     const sp = new URLSearchParams(location.search);
