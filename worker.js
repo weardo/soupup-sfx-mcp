@@ -608,10 +608,12 @@ export default {
       return handleRequestSubmit(request, env, ctx);
     }
 
+    const isRead = request.method === "GET" || request.method === "HEAD";
+
     // Dynamic zero-duplication XML sitemap, llms.txt & A2A agent card (derived from manifest.json)
-    if (url.pathname === "/sitemap.xml" && request.method === "GET") {
+    if (url.pathname === "/sitemap.xml" && isRead) {
       const manifest = await getManifest(env, origin);
-      return new Response(renderSitemapXml(manifest, origin), {
+      return new Response(request.method === "HEAD" ? null : renderSitemapXml(manifest, origin), {
         status: 200,
         headers: {
           "Content-Type": "application/xml; charset=utf-8",
@@ -620,9 +622,9 @@ export default {
       });
     }
 
-    if (url.pathname === "/llms.txt" && request.method === "GET") {
+    if (url.pathname === "/llms.txt" && isRead) {
       const manifest = await getManifest(env, origin);
-      return new Response(renderLlmsTxt(manifest, origin), {
+      return new Response(request.method === "HEAD" ? null : renderLlmsTxt(manifest, origin), {
         status: 200,
         headers: {
           "Content-Type": "text/plain; charset=utf-8",
@@ -633,20 +635,23 @@ export default {
 
     if (
       (url.pathname === "/.well-known/agent-card.json" || url.pathname === "/.well-known/agent.json") &&
-      request.method === "GET"
+      isRead
     ) {
       const manifest = await getManifest(env, origin);
-      return new Response(JSON.stringify(renderAgentCard(manifest, origin), null, 2), {
-        status: 200,
-        headers: corsHeaders({
-          "Content-Type": "application/json",
-          "Cache-Control": "public, max-age=3600, s-maxage=21600",
-        }),
-      });
+      return new Response(
+        request.method === "HEAD" ? null : JSON.stringify(renderAgentCard(manifest, origin), null, 2),
+        {
+          status: 200,
+          headers: corsHeaders({
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=3600, s-maxage=21600",
+          }),
+        }
+      );
     }
 
     // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category>
-    if (url.pathname.startsWith("/asset/") && request.method === "GET") {
+    if (url.pathname.startsWith("/asset/") && isRead) {
       const rawSlug = decodeURIComponent(url.pathname.slice("/asset/".length)).replace(/\/+$/, "");
       const cleanSlug = rawSlug.replace(/\.[^.]+$/, "");
       const manifest = await getManifest(env, origin);
@@ -658,23 +663,8 @@ export default {
       }
       const { counts } = await getDownloadCountsMap(env);
       const dlCount = counts[assetKey(found)] || 0;
-      return new Response(renderAssetPage(found, manifest, dlCount, origin), {
-        status: 200,
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "public, max-age=300, s-maxage=3600",
-        },
-      });
-    }
-
-    if (url.pathname.startsWith("/pack/") && request.method === "GET") {
-      const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
-      const manifest = await getManifest(env, origin);
-      const items = manifest.filter((it) => it.packId === packId);
-      if (!items.length) return new Response("Pack not found", { status: 404 });
-      const { counts } = await getDownloadCountsMap(env);
       return new Response(
-        renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest, origin }),
+        request.method === "HEAD" ? null : renderAssetPage(found, manifest, dlCount, origin),
         {
           status: 200,
           headers: {
@@ -685,14 +675,36 @@ export default {
       );
     }
 
-    if (url.pathname.startsWith("/category/") && request.method === "GET") {
+    if (url.pathname.startsWith("/pack/") && isRead) {
+      const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
+      const manifest = await getManifest(env, origin);
+      const items = manifest.filter((it) => it.packId === packId);
+      if (!items.length) return new Response("Pack not found", { status: 404 });
+      const { counts } = await getDownloadCountsMap(env);
+      return new Response(
+        request.method === "HEAD"
+          ? null
+          : renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest, origin }),
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=300, s-maxage=3600",
+          },
+        }
+      );
+    }
+
+    if (url.pathname.startsWith("/category/") && isRead) {
       const cat = decodeURIComponent(url.pathname.slice("/category/".length)).replace(/\/+$/, "");
       const manifest = await getManifest(env, origin);
       const items = manifest.filter((it) => it.category.toLowerCase() === cat.toLowerCase());
       if (!items.length) return new Response("Category not found", { status: 404 });
       const { counts } = await getDownloadCountsMap(env);
       return new Response(
-        renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest, origin }),
+        request.method === "HEAD"
+          ? null
+          : renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest, origin }),
         {
           status: 200,
           headers: {
