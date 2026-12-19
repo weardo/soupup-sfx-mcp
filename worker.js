@@ -464,20 +464,44 @@ export default {
       if (request.method === "POST") {
         return handleMcpPost(request, env, ctx, origin);
       }
+      // Per MCP Streamable HTTP (2025-03-26), a stateless server that does not
+      // offer an SSE stream on GET MUST return 405 Method Not Allowed. Returning
+      // 200 causes MCP clients (e.g. opencode) to treat immediate EOF as a dropped
+      // SSE stream and reconnect in a tight loop.
+      const accept = (request.headers.get("Accept") || "").toLowerCase();
+      if (request.method === "GET" && accept.includes("text/html") && !accept.includes("text/event-stream")) {
+        return new Response(
+          JSON.stringify(
+            {
+              ...SERVER_INFO,
+              protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
+              protocolVersion: PROTOCOL_VERSION,
+              endpoint: `${origin}/mcp`,
+              auth: "none (100% public freeware)",
+              tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+            },
+            null,
+            2
+          ),
+          { status: 200, headers: corsHeaders({ "Content-Type": "application/json" }) }
+        );
+      }
       return new Response(
-        JSON.stringify(
-          {
-            ...SERVER_INFO,
-            protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
-            protocolVersion: PROTOCOL_VERSION,
-            endpoint: `${origin}/mcp`,
-            auth: "none (100% public freeware)",
-            tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: {
+            code: -32000,
+            message:
+              "Method Not Allowed: send MCP JSON-RPC 2.0 requests via POST /mcp (stateless server; GET SSE streams are not supported).",
           },
-          null,
-          2
-        ),
-        { status: 200, headers: corsHeaders({ "Content-Type": "application/json" }) }
+        }),
+        {
+          status: 405,
+          headers: corsHeaders({
+            "Content-Type": "application/json",
+            Allow: "POST, OPTIONS",
+          }),
+        }
       );
     }
 
