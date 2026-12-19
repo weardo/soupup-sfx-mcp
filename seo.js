@@ -145,12 +145,15 @@ function sharedCss() {
 
 function gaSnippet() {
   return `
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-569FYJ3VJS"></script>
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-569FYJ3VJS', { send_page_view: true });
+    (function(){
+      var b=Boolean(navigator.webdriver)||/bot|crawler|spider|slurp|headlesschrome|playwright|puppeteer|curl|wget|lighthouse|pagespeed/i.test(navigator.userAgent||'');
+      var h=location.hostname||'';
+      if(b||h==='localhost'||h==='127.0.0.1')return;
+      var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-2DSMNQGDZB';document.head.appendChild(s);
+      window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};
+      gtag('js',new Date());gtag('config','G-2DSMNQGDZB',{send_page_view:true});
+    })();
   </script>`;
 }
 

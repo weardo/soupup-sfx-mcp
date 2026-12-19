@@ -93,13 +93,27 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="/brand/soupup-symbol-transparent-cyan.svg" />
-  <!-- Google Analytics 4 (shared soupup.ai property 281590760 for cross-subdomain attribution) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-569FYJ3VJS"></script>
+  <!-- Google Analytics 4 (dedicated sfx.soupup.ai property 570980231 — human browsers only) -->
   <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-569FYJ3VJS', { send_page_view: true });
+    (function () {
+      var isBot =
+        Boolean(navigator.webdriver) ||
+        /bot|crawler|spider|slurp|headlesschrome|playwright|puppeteer|phantomjs|selenium|uptime-kuma|uptimerobot|blackbox-exporter|curl|wget|python-requests|go-http-client|lighthouse|pagespeed/i.test(
+          navigator.userAgent || ''
+        );
+      var h = window.location.hostname || '';
+      var isLocal = h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.local');
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      if (!isBot && !isLocal) {
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=G-2DSMNQGDZB';
+        document.head.appendChild(s);
+        window.gtag('js', new Date());
+        window.gtag('config', 'G-2DSMNQGDZB', { send_page_view: true });
+      }
+    })();
     function trackEvent(name, params) {
       if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
     }
