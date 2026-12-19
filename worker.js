@@ -311,6 +311,81 @@ function logEvent(env, ctx, kind, name, detail, request, clientOverride = null) 
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
 }
 
+async function handleDownloadsGet(env) {
+  if (!env.DB) {
+    return new Response(JSON.stringify({ total: 0, counts: {} }), {
+      status: 200,
+      headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
+    });
+  }
+  const rows = await env.DB.prepare(
+    "SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name"
+  ).all();
+  const counts = {};
+  let total = 0;
+  for (const r of rows.results || []) {
+    const n = Number(r.count || 0);
+    if (r.name && n > 0) {
+      counts[r.name] = n;
+      total += n;
+    }
+  }
+  return new Response(JSON.stringify({ total, counts }), {
+    status: 200,
+    headers: corsHeaders({
+      "Content-Type": "application/json",
+      "Cache-Control": "public, max-age=30, s-maxage=60",
+    }),
+  });
+}
+
+async function handleDownloadsBatch(request, env, ctx) {
+  if (!env.DB) {
+    return new Response(JSON.stringify({ ok: false }), {
+      status: 200,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON" }), {
+      status: 400,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  const assets = Array.isArray(body?.assets) ? body.assets.slice(0, 100) : [];
+  if (!assets.length) {
+    return new Response(JSON.stringify({ ok: true, recorded: 0 }), {
+      status: 200,
+      headers: corsHeaders({ "Content-Type": "application/json" }),
+    });
+  }
+  const ua = (request.headers.get("User-Agent") || "unknown").slice(0, 120);
+  const country = request.cf?.country || "XX";
+  const stmts = [];
+  for (const raw of assets) {
+    if (typeof raw !== "string") continue;
+    const key = raw.replace(/^\/(audio|video)\//, "").slice(0, 160);
+    if (!key || key.includes("..")) continue;
+    const fileName = key.split("/").pop() || key;
+    stmts.push(
+      env.DB.prepare(
+        "INSERT INTO events (kind, name, detail, client, country) VALUES ('download', ?, ?, ?, ?)"
+      ).bind(key, `zip:${fileName}`.slice(0, 160), ua, country)
+    );
+  }
+  if (stmts.length) {
+    const p = env.DB.batch(stmts).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+  }
+  return new Response(JSON.stringify({ ok: true, recorded: stmts.length }), {
+    status: 200,
+    headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
+  });
+}
+
 async function handleStats(env) {
   if (!env.DB) {
     return new Response(JSON.stringify({ error: "DB not bound" }), {
@@ -457,6 +532,14 @@ export default {
     // Usage stats endpoint (Cloudflare D1 server-side analytics)
     if (url.pathname === "/api/stats") {
       return handleStats(env);
+    }
+
+    // Per-asset download counts (edge-cached 60s) & ZIP batch download recording
+    if (url.pathname === "/api/downloads" && request.method === "GET") {
+      return handleDownloadsGet(env);
+    }
+    if (url.pathname === "/api/downloads/batch" && request.method === "POST") {
+      return handleDownloadsBatch(request, env, ctx);
     }
 
     // Remote MCP endpoint (Streamable HTTP JSON-RPC 2.0)

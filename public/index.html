@@ -407,6 +407,11 @@
       transition: 0.15s;
     }
     .dl-link:hover { background: var(--turbo); }
+    .dl-count {
+      display: inline-flex; align-items: center; gap: 2px;
+      color: var(--muted); font-variant-numeric: tabular-nums;
+    }
+    .dl-count.has-dl { color: var(--turbo); font-weight: 600; }
 
     /* Floating Batch Download Bar */
     .batch-bar {
@@ -518,6 +523,7 @@
       <span><strong id="statTotal">506</strong> assets</span>
       <span><strong id="statVids">40</strong> meme videos</span>
       <span><strong id="statCC0">320</strong> CC0 public domain</span>
+      <span><strong id="statDownloads">—</strong> downloads</span>
       <span><strong>0</strong> ads</span>
     </div>
   </div>
@@ -532,6 +538,11 @@
       </div>
       <select id="catSelect" aria-label="Category filter">
         <option value="ALL">All Categories</option>
+      </select>
+      <select id="sortSelect" aria-label="Sort sounds">
+        <option value="default">Sort: Featured</option>
+        <option value="downloads">Sort: Most Downloaded</option>
+        <option value="shortest">Sort: Shortest First</option>
       </select>
       <button id="cc0Btn" class="cc0-toggle" title="Show only CC0 1.0 Public Domain commercial-safe sounds">✓ CC0 Safe Only</button>
       <button id="playAllBtn">▶ Auto-Audition</button>
@@ -700,7 +711,10 @@ let allItems = [];
 let filtered = [];
 let currentPack = "ALL";
 let currentCat = "ALL";
+let currentSort = "default";
 let cc0Only = false;
+let downloadCounts = {};
+let totalDownloads = 0;
 let currentAudio = null;
 let currentCard = null;
 let rafId = null;
@@ -713,7 +727,22 @@ const selected = new Set();
 const grid = document.getElementById("grid");
 const searchEl = document.getElementById("search");
 const catSelect = document.getElementById("catSelect");
+const sortSelect = document.getElementById("sortSelect");
+const statDownloadsEl = document.getElementById("statDownloads");
 const cc0Btn = document.getElementById("cc0Btn");
+
+function assetDownloadKey(it) {
+  return (it.url || "").replace(/^\/(audio|video)\//, "");
+}
+function getDownloadCount(it) {
+  return downloadCounts[assetDownloadKey(it)] || 0;
+}
+function formatCount(n) {
+  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
+}
+function updateHeroDownloads() {
+  if (statDownloadsEl) statDownloadsEl.textContent = totalDownloads.toLocaleString();
+}
 const volEl = document.getElementById("vol");
 const nowPlayingEl = document.getElementById("nowPlaying");
 const countLabel = document.getElementById("countLabel");
@@ -896,6 +925,12 @@ function render() {
     return true;
   });
 
+  if (currentSort === "downloads") {
+    filtered.sort((a, b) => getDownloadCount(b) - getDownloadCount(a));
+  } else if (currentSort === "shortest") {
+    filtered.sort((a, b) => (a.dur ?? 999) - (b.dur ?? 999));
+  }
+
   favCountEl.textContent = favs.size;
   countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} curated sounds`;
 
@@ -913,6 +948,7 @@ function render() {
       : it.packId === "remotion" ? "badge remotion" : "badge memes";
     const durTxt = it.dur != null ? `${it.dur.toFixed(2)}s` : "";
     const sizeTxt = it.kb >= 1024 ? `${(it.kb / 1024).toFixed(1)} MB` : `${it.kb} KB`;
+    const dlNum = getDownloadCount(it);
 
     const vidBlock = it.type === "video" ? `
       <div class="vid-wrap">
@@ -936,6 +972,7 @@ function render() {
             <span>${it.ext}</span>
             ${durTxt ? `<span>· ${durTxt}</span>` : ""}
             <span>· ${sizeTxt}</span>
+            <span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">· ↓ ${formatCount(dlNum)}</span>
           </div>
         </div>
         <div class="top-icons">
@@ -975,6 +1012,17 @@ function render() {
 
     card.querySelector(".dl-link").addEventListener("click", () => {
       trackEvent("sfx_download", { asset_id: it.id, asset_pack: it.packId, asset_type: it.type });
+      const key = assetDownloadKey(it);
+      downloadCounts[key] = (downloadCounts[key] || 0) + 1;
+      totalDownloads += 1;
+      updateHeroDownloads();
+      const countEl = card.querySelector(".dl-count");
+      if (countEl) {
+        const next = downloadCounts[key];
+        countEl.textContent = `· ↓ ${formatCount(next)}`;
+        countEl.title = `${next} downloads`;
+        countEl.classList.add("has-dl");
+      }
     });
 
     card.querySelector(".fav-btn").addEventListener("click", (e) => {
@@ -1023,6 +1071,20 @@ async function downloadZipForItems(items, zipName, btnEl) {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     showToast(`Downloaded ${zipName} (${files.length} sounds)`);
     trackEvent("sfx_zip_download", { zip_name: zipName, file_count: files.length });
+    const zipKeys = items.map(assetDownloadKey).filter(Boolean);
+    if (zipKeys.length) {
+      zipKeys.forEach((k) => {
+        downloadCounts[k] = (downloadCounts[k] || 0) + 1;
+      });
+      totalDownloads += zipKeys.length;
+      updateHeroDownloads();
+      render();
+      fetch("/api/downloads/batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assets: zipKeys }),
+      }).catch(() => {});
+    }
   } catch (err) {
     console.error(err);
     showToast("ZIP build failed — try fewer files.");
@@ -1132,15 +1194,24 @@ document.getElementById("copyMcpJsonBtn").addEventListener("click", () => {
   trackEvent("mcp_config_copy", { kind: "json" });
 });
 
-fetch("/manifest.json")
-  .then(r => r.json())
-  .then(data => {
+sortSelect.addEventListener("change", () => {
+  currentSort = sortSelect.value;
+  render();
+});
+
+Promise.all([
+  fetch("/manifest.json").then(r => r.json()),
+  fetch("/api/downloads").then(r => r.ok ? r.json() : { total: 0, counts: {} }).catch(() => ({ total: 0, counts: {} })),
+]).then(([data, dlData]) => {
     allItems = data;
+    downloadCounts = dlData?.counts || {};
+    totalDownloads = Number(dlData?.total || 0);
+    updateHeroDownloads();
     document.getElementById("statTotal").textContent = data.length;
     document.getElementById("statVids").textContent = data.filter(d => d.type === "video").length;
     document.getElementById("statCC0").textContent = data.filter(d => d.cc0).length;
 
-    // Support SEO deep-link query params (?pack=..., ?q=..., ?cc0=1, ?cat=...)
+    // Support SEO deep-link query params (?pack=..., ?q=..., ?cc0=1, ?cat=..., ?sort=...)
     const sp = new URLSearchParams(location.search);
     if (sp.get("cc0") === "1") {
       cc0Only = true;
@@ -1159,6 +1230,10 @@ fetch("/manifest.json")
     if (sp.get("cat")) {
       catSelect.value = sp.get("cat");
       currentCat = catSelect.value;
+    }
+    if (sp.get("sort") && ["default", "downloads", "shortest"].includes(sp.get("sort"))) {
+      sortSelect.value = sp.get("sort");
+      currentSort = sortSelect.value;
     }
     if (sp.get("q")) {
       searchEl.value = sp.get("q");
