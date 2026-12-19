@@ -524,6 +524,7 @@
   <div class="nav-pills">
     <span class="free-pill"><span class="dot"></span> 100% Freeware · Zero Ads · No Login</span>
     <button class="mcp-btn" id="openMcpBtn">⚡ MCP for AI Agents</button>
+    <a class="nav-link" href="/stats">Stats</a>
     <a class="nav-link" href="https://github.com/weardo/soupup-sfx-mcp" target="_blank" rel="noopener">GitHub ↗</a>
     <a class="nav-link" href="https://soupup.ai" target="_blank" rel="noopener">soupup.ai ↗</a>
     <a class="nav-link" href="https://studio.soupup.ai" target="_blank" rel="noopener">Studio ↗</a>
@@ -537,10 +538,11 @@
       <p>Instant audition, inline MP4 previews, 1-click WAV/MP3/MP4 downloads, and custom ZIP packs. Zero ads, zero paywalls, zero sign-ups — built as a free public tool for creators and editors.</p>
     </div>
     <div class="hero-stats">
-      <span><strong id="statTotal">506</strong> assets</span>
-      <span><strong id="statVids">40</strong> meme videos</span>
+      <span><strong id="statTotal">583</strong> assets</span>
+      <span><strong id="statVids">117</strong> meme videos</span>
       <span><strong id="statCC0">320</strong> CC0 public domain</span>
-      <span><strong id="statDownloads">—</strong> downloads</span>
+      <a href="/stats" style="color:inherit;text-decoration:none;" title="View live public download &amp; AI agent stats"><span><strong id="statDownloads">—</strong> downloads</span></a>
+      <a href="/stats" style="color:inherit;text-decoration:none;" title="Real AI agent MCP tool calls (directory crawlers excluded)"><span><strong id="statAgentCalls">—</strong> AI agent calls</span></a>
       <span><strong>0</strong> ads</span>
     </div>
   </div>
@@ -1260,6 +1262,10 @@ Promise.all([
     downloadCounts = dlData?.counts || {};
     totalDownloads = Number(dlData?.total || 0);
     updateHeroDownloads();
+    const agentCallsEl = document.getElementById("statAgentCalls");
+    if (agentCallsEl && dlData?.agentCalls != null) {
+      agentCallsEl.textContent = Number(dlData.agentCalls).toLocaleString();
+    }
     document.getElementById("statTotal").textContent = data.length;
     document.getElementById("statVids").textContent = data.filter(d => d.type === "video").length;
     document.getElementById("statCC0").textContent = data.filter(d => d.cc0).length;

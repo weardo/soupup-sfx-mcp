@@ -515,3 +515,110 @@ export function renderAgentCard(manifest, origin) {
     ],
   };
 }
+
+export function renderStatsPage(stats, manifest, origin) {
+  const s = stats.summary || {};
+  const topDl = (stats.top_downloads || []).slice(0, 12);
+  const topQueries = (stats.top_queries_and_moments || []).slice(0, 12);
+  const realClients = (stats.real_mcp_clients || []).slice(0, 10);
+  const dirCrawlers = (stats.directory_crawlers || []).slice(0, 10);
+
+  const byKey = new Map(manifest.map((it) => [assetKey(it), it]));
+
+  const dlRows = topDl
+    .map((r) => {
+      const it = byKey.get(r.asset);
+      const href = it ? `/asset/${encodeURI(assetSlug(it))}` : `/`;
+      const label = it ? titleCase(it.name) : r.asset;
+      return `<tr><td><a href="${href}">${esc(label)}</a></td><td style="text-align:right;font-family:'JetBrains Mono',monospace;color:var(--cyan);font-weight:600;">${Number(r.count).toLocaleString()}</td></tr>`;
+    })
+    .join("");
+
+  const queryPills = topQueries
+    .map((q) => `<a class="pill" href="/?q=${encodeURIComponent(q.query)}" style="color:var(--text);text-decoration:none;">${esc(q.query)} <span style="color:var(--cyan);">(${q.count})</span></a>`)
+    .join("");
+
+  const clientRows = realClients
+    .map((c) => `<tr><td style="font-family:'JetBrains Mono',monospace;font-size:12px;">${esc(c.client)}</td><td style="text-align:right;font-family:'JetBrains Mono',monospace;color:var(--emerald);">${Number(c.count).toLocaleString()}</td></tr>`)
+    .join("");
+
+  const crawlerPills = dirCrawlers
+    .map((c) => `<span class="pill">${esc(c.client)} (${c.count})</span>`)
+    .join("");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Live Public Stats — soupup.ai SFX &amp; MCP Server</title>
+  <meta name="description" content="Live transparent usage metrics for soupup.ai SFX &amp; MCP server: real AI agent tool calls, asset downloads, top searched sounds, and indexed MCP directories." />
+  <link rel="canonical" href="${origin}/stats" />
+  <link rel="icon" type="image/svg+xml" href="/brand/soupup-symbol-transparent-cyan.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+  ${gaSnippet()}
+  <style>
+    ${sharedCss()}
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:22px; }
+    .kpi { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:18px; }
+    .kpi .num { font-size:28px; font-weight:700; color:var(--cyan); font-variant-numeric:tabular-nums; }
+    .kpi .lbl { font-size:12.5px; color:var(--muted); margin-top:4px; }
+    .two-col { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:16px; }
+    table { width:100%; border-collapse:collapse; font-size:13.5px; }
+    td { padding:8px 0; border-bottom:1px solid rgba(34,48,74,0.55); }
+    tr:last-child td { border-bottom:none; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="/">
+      <img src="/brand/soupup-symbol-transparent-cyan.svg" alt="soupup.ai" />
+      <span>soupup.ai<span class="sub">SFX</span></span>
+    </a>
+    <a class="btn primary" href="/">← Back to Soundboard</a>
+  </nav>
+
+  <main class="wrap">
+    <h1>Live Public Usage Stats</h1>
+    <p class="lead">Transparent server-side telemetry from Cloudflare D1 &amp; Workers Analytics Engine, cleanly separating real AI agent calls and creator downloads from MCP directory liveness probes.</p>
+
+    <section class="kpi-grid">
+      <div class="kpi"><div class="num">${Number(s.total_downloads || 0).toLocaleString()}</div><div class="lbl">Direct asset downloads</div></div>
+      <div class="kpi"><div class="num" style="color:var(--emerald);">${Number(s.real_agent_tool_calls || 0).toLocaleString()}</div><div class="lbl">Real AI agent tool calls</div></div>
+      <div class="kpi"><div class="num">${Number(s.directories_indexed || 0)}+</div><div class="lbl">MCP directories indexing us</div></div>
+      <div class="kpi"><div class="num">${manifest.length}</div><div class="lbl">Normalized SFX &amp; meme clips</div></div>
+    </section>
+
+    <div class="two-col">
+      <section class="panel">
+        <h2 style="margin:0 0 12px;font-size:16px;">Top Downloaded Assets</h2>
+        <table>${dlRows || "<tr><td>No downloads yet</td></tr>"}</table>
+      </section>
+
+      <section class="panel">
+        <h2 style="margin:0 0 12px;font-size:16px;">Active Real Agent Clients (Probes Excluded)</h2>
+        <table>${clientRows || "<tr><td>Collecting live data…</td></tr>"}</table>
+        <p style="margin:12px 0 0;font-size:12px;color:var(--muted);">Directory/liveness pings filtered out: <strong style="color:var(--text);">${Number(s.directory_probes_filtered || 0).toLocaleString()}</strong></p>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2 style="margin:0 0 12px;font-size:16px;">Most Searched Sounds &amp; Editing Moments</h2>
+      <div class="meta-row" style="margin-top:0;">${queryPills || "<span class='pill'>No queries yet</span>"}</div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px;font-size:16px;">MCP Directories &amp; Registries Indexing sfx.soupup.ai/mcp</h2>
+      <div class="meta-row" style="margin-top:0;">${crawlerPills || "<span class='pill'>Indexing…</span>"}</div>
+    </section>
+
+    <footer>
+      <span>JSON API: <a href="/api/stats">/api/stats</a> · <a href="/api/downloads">/api/downloads</a></span>
+      <span><a href="/">Soundboard</a> · <a href="/sitemap.xml">Sitemap</a> · <a href="/llms.txt">llms.txt</a></span>
+    </footer>
+  </main>
+</body>
+</html>`;
+}

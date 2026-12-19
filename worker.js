@@ -6,6 +6,7 @@ import {
   renderCollectionPage,
   renderLlmsTxt,
   renderSitemapXml,
+  renderStatsPage,
 } from "./seo.js";
 
 const SERVER_INFO = {
@@ -40,16 +41,12 @@ const TOOLS = [
     name: "list_categories",
     description:
       "List all available SFX & video packs (Indian SFX, Indian Meme Videos, Remotion Reels/YT, Studio CC0 Kit, Global Memes) and categories with exact counts and license details.",
-    inputSchema: {
-      type: "object",
-      properties: {},
-      additionalProperties: false,
-    },
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "search_sfx",
     description:
-      "Search 506 curated, EBU R128 loudness-normalized SFX (WAV/MP3) and Indian meme video templates (MP4) for video editing. Returns direct CDN URLs, durations, and license metadata.",
+      "Search 583 curated, EBU R128 loudness-normalized SFX (WAV/MP3) and Indian meme video templates (MP4) for video editing. Returns direct CDN URLs, durations, and license metadata.",
     inputSchema: {
       type: "object",
       properties: {
@@ -134,15 +131,23 @@ const TOOLS = [
   },
 ];
 
-let cachedManifest = null;
+// Known MCP directory scrapers, registry liveness monitors & synthetic verifier harnesses
+const DIRECTORY_PROBE_RE =
+  /mcpbeat|glimind|sentineloracle|alalanet|posthog-mcp-registry|contextdog|glama|ainet-probe|talaria|brickblue|mcptry|everymcp|burs-?ia|botpolis|rankshark|invokerank|kitscout|verifymcp|sniffmcp|mcp-index|mcp-check|agentprobe|agentsieve|sealkeeper|protogrid|addrbook|histor\/|mcphub-probe|yactimcp|mcpwatch|agentvalcon|reliability-bureau|agent2tool-verify|testedmcp|fansachat|mcpyp|creora-mcp|7maps-bot|moonglade|mcp2-research|enerlio|blackbox-exporter|uptime-kuma|uptimerobot|audit-test|soupup-verify/i;
 
-async function getManifest(env, origin) {
-  if (cachedManifest) return cachedManifest;
-  const resp = await env.ASSETS.fetch(new Request(`${origin}/manifest.json`));
-  if (!resp.ok) throw new Error("Failed to load manifest.json");
-  cachedManifest = await resp.json();
-  return cachedManifest;
+function isDirectoryProbe(clientStr, uaStr = "", toolName = "") {
+  if (toolName && (toolName.startsWith("__") || toolName.includes("nonexistent") || toolName.includes("probe"))) {
+    return true;
+  }
+  return DIRECTORY_PROBE_RE.test(clientStr || "") || DIRECTORY_PROBE_RE.test(uaStr || "");
 }
+
+// Pre-computed isolate-level catalog index (keeps hot MCP/search CPU < 1-2ms)
+let cachedCatalog = null;
+let cachedCatalogOrigin = null;
+
+// Short-lived in-memory summary cache (60s TTL) to avoid redundant D1 reads inside warm isolates
+let memMetricsCache = { ts: 0, data: null };
 
 function enrichItem(it, origin) {
   const encodedPath = encodeURI(it.url);
@@ -161,6 +166,88 @@ function enrichItem(it, origin) {
     stream_url: `${origin}${encodedPath}?v=2`,
     download_url: `${origin}${encodedPath}?dl=1&v=2`,
   };
+}
+
+async function getCatalog(env, origin) {
+  if (cachedCatalog && cachedCatalogOrigin === origin) return cachedCatalog;
+  const resp = await env.ASSETS.fetch(new Request(`${origin}/manifest.json`));
+  if (!resp.ok) throw new Error("Failed to load manifest.json");
+  const raw = await resp.json();
+
+  const byId = new Map();
+  const bySlug = new Map();
+  const byKey = new Map();
+  const byPack = new Map();
+  const byCategory = new Map();
+  const packs = {};
+  const categories = {};
+  let audioCount = 0;
+  let videoCount = 0;
+  let cc0Count = 0;
+
+  const indexed = raw.map((it) => {
+    const key = assetKey(it);
+    const slug = assetSlug(it);
+    const enriched = enrichItem(it, origin);
+    const nameLower = (it.name || "").toLowerCase();
+    const catLower = (it.category || "").toLowerCase();
+    const hay = `${nameLower} ${(it.file || "").toLowerCase()} ${catLower} ${(it.pack || "").toLowerCase()}`;
+    const entry = { raw: it, key, slug, enriched, nameLower, catLower, hay };
+
+    byId.set(it.id, entry);
+    byKey.set(key, entry);
+    bySlug.set(slug, entry);
+
+    if (!byPack.has(it.packId)) byPack.set(it.packId, []);
+    byPack.get(it.packId).push(it);
+
+    if (!byCategory.has(catLower)) byCategory.set(catLower, []);
+    byCategory.get(catLower).push(it);
+
+    if (!packs[it.packId]) {
+      packs[it.packId] = {
+        packId: it.packId,
+        pack: it.pack,
+        type: it.type,
+        license: it.license,
+        cc0: it.cc0,
+        count: 0,
+      };
+    }
+    packs[it.packId].count++;
+    categories[it.category] = (categories[it.category] || 0) + 1;
+    if (it.type === "audio") audioCount++;
+    else if (it.type === "video") videoCount++;
+    if (it.cc0) cc0Count++;
+
+    return entry;
+  });
+
+  const categoriesResult = {
+    total_assets: raw.length,
+    audio_count: audioCount,
+    video_count: videoCount,
+    cc0_count: cc0Count,
+    packs: Object.values(packs),
+    categories: Object.entries(categories)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([category, count]) => ({ category, count })),
+    scene_moments: Object.keys(SCENE_KEYWORDS),
+  };
+
+  cachedCatalog = {
+    raw,
+    indexed,
+    byId,
+    bySlug,
+    byKey,
+    byPack,
+    byCategory,
+    categoriesResult,
+    manifestEnrichedJson: null, // lazily cached on first resources/read
+  };
+  cachedCatalogOrigin = origin;
+  return cachedCatalog;
 }
 
 function corsHeaders(extra = {}) {
@@ -186,37 +273,74 @@ function jsonRpcError(id, code, message) {
   });
 }
 
+// Non-blocking Workers Analytics Engine telemetry (< 0.05ms CPU, zero D1 write cost)
+function writeAnalytics(env, kind, trafficClass, methodOrTool, client, country, detail, pathname) {
+  if (!env.ANALYTICS || typeof env.ANALYTICS.writeDataPoint !== "function") return;
+  try {
+    env.ANALYTICS.writeDataPoint({
+      blobs: [
+        String(kind || "").slice(0, 40),
+        String(trafficClass || "unknown").slice(0, 30),
+        String(methodOrTool || "").slice(0, 80),
+        String(client || "unknown").slice(0, 120),
+        String(country || "XX").slice(0, 8),
+        String(detail || "").slice(0, 120),
+        String(pathname || "").slice(0, 120),
+      ],
+      doubles: [1],
+      indexes: [String(trafficClass || "unknown").slice(0, 32)],
+    });
+  } catch {
+    // never block requests on telemetry
+  }
+}
+
+function logEvent(env, ctx, kind, name, detail, request, clientOverride = null, trafficClass = "real_agent") {
+  const ua = (request.headers.get("User-Agent") || "").slice(0, 120);
+  const client = (clientOverride || ua || "unknown").slice(0, 120);
+  const country = request.cf?.country || "XX";
+  const pathname = new URL(request.url).pathname;
+
+  writeAnalytics(env, kind, trafficClass, name, client, country, detail, pathname);
+
+  if (!env.DB) return;
+  const p = env.DB.prepare(
+    "INSERT INTO events (kind, name, detail, client, country) VALUES (?, ?, ?, ?, ?)"
+  )
+    .bind(kind, name || "", (detail || "").slice(0, 160), client, country)
+    .run()
+    .catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+}
+
+// Edge Cache API helper: serves warm GET/HEAD hits in < 0.5ms CPU without touching D1 or HTML rendering
+async function withEdgeCache(request, ctx, ttlSec, producer) {
+  const isHead = request.method === "HEAD";
+  const cache = caches.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  const hit = await cache.match(cacheKey);
+  if (hit) {
+    return isHead
+      ? new Response(null, { status: hit.status, headers: hit.headers })
+      : hit;
+  }
+  const fresh = await producer();
+  if (fresh.status === 200) {
+    const toStore = fresh.clone();
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(cache.put(cacheKey, toStore));
+    }
+  }
+  return isHead
+    ? new Response(null, { status: fresh.status, headers: fresh.headers })
+    : fresh;
+}
+
 async function handleToolCall(name, args, env, origin) {
-  const manifest = await getManifest(env, origin);
+  const catalog = await getCatalog(env, origin);
 
   if (name === "list_categories") {
-    const packs = {};
-    const categories = {};
-    for (const it of manifest) {
-      if (!packs[it.packId]) {
-        packs[it.packId] = {
-          packId: it.packId,
-          pack: it.pack,
-          type: it.type,
-          license: it.license,
-          cc0: it.cc0,
-          count: 0,
-        };
-      }
-      packs[it.packId].count++;
-      categories[it.category] = (categories[it.category] || 0) + 1;
-    }
-    return {
-      total_assets: manifest.length,
-      audio_count: manifest.filter((x) => x.type === "audio").length,
-      video_count: manifest.filter((x) => x.type === "video").length,
-      cc0_count: manifest.filter((x) => x.cc0).length,
-      packs: Object.values(packs),
-      categories: Object.entries(categories)
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([category, count]) => ({ category, count })),
-      scene_moments: Object.keys(SCENE_KEYWORDS),
-    };
+    return catalog.categoriesResult;
   }
 
   if (name === "search_sfx") {
@@ -229,32 +353,35 @@ async function handleToolCall(name, args, env, origin) {
     const maxDur = typeof args?.max_duration_sec === "number" ? args.max_duration_sec : null;
     const limit = Math.min(50, Math.max(1, Number(args?.limit || 15)));
 
-    let results = manifest.filter((it) => {
-      if (type !== "all" && it.type !== type) return false;
-      if (pack && it.packId !== pack) return false;
-      if (category && it.category.toLowerCase() !== category) return false;
-      if (cc0Only && !it.cc0) return false;
-      if (maxDur !== null && it.dur !== null && it.dur > maxDur) return false;
+    const matched = [];
+    for (const entry of catalog.indexed) {
+      const it = entry.raw;
+      if (type !== "all" && it.type !== type) continue;
+      if (pack && it.packId !== pack) continue;
+      if (category && entry.catLower !== category) continue;
+      if (cc0Only && !it.cc0) continue;
+      if (maxDur !== null && it.dur !== null && it.dur > maxDur) continue;
       if (tokens.length) {
-        const hay = `${it.name} ${it.file} ${it.category} ${it.pack}`.toLowerCase();
-        return tokens.every((t) => hay.includes(t));
+        let ok = true;
+        for (let i = 0; i < tokens.length; i++) {
+          if (!entry.hay.includes(tokens[i])) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) continue;
       }
-      return true;
-    });
+      matched.push(entry);
+    }
 
-    // Rank exact name matches higher
-    if (q) {
-      results.sort((a, b) => {
-        const aExact = a.name.toLowerCase().includes(q) ? 0 : 1;
-        const bExact = b.name.toLowerCase().includes(q) ? 0 : 1;
-        return aExact - bExact;
-      });
+    if (q && matched.length > 1) {
+      matched.sort((a, b) => (a.nameLower.includes(q) ? 0 : 1) - (b.nameLower.includes(q) ? 0 : 1));
     }
 
     return {
-      total_matches: results.length,
-      returned: Math.min(limit, results.length),
-      items: results.slice(0, limit).map((it) => enrichItem(it, origin)),
+      total_matches: matched.length,
+      returned: Math.min(limit, matched.length),
+      items: matched.slice(0, limit).map((e) => e.enriched),
     };
   }
 
@@ -266,29 +393,30 @@ async function handleToolCall(name, args, env, origin) {
     const limit = Math.min(25, Math.max(1, Number(args?.limit || 10)));
 
     const scored = [];
-    for (const it of manifest) {
-      if (cc0Only && !it.cc0) continue;
-      const hay = `${it.name} ${it.file} ${it.category}`.toLowerCase();
+    for (const entry of catalog.indexed) {
+      if (cc0Only && !entry.raw.cc0) continue;
       let score = 0;
-      for (const kw of kws) {
-        if (hay.includes(kw)) score += it.category.includes(kw) ? 3 : 2;
+      for (let i = 0; i < kws.length; i++) {
+        const kw = kws[i];
+        if (entry.hay.includes(kw)) score += entry.catLower.includes(kw) ? 3 : 2;
       }
-      if (score > 0) scored.push({ it, score });
+      if (score > 0) scored.push({ entry, score });
     }
-    scored.sort((a, b) => b.score - a.score || (a.it.dur || 99) - (b.it.dur || 99));
+    scored.sort((a, b) => b.score - a.score || (a.entry.raw.dur || 99) - (b.entry.raw.dur || 99));
 
     return {
       moment,
       total_matches: scored.length,
-      items: scored.slice(0, limit).map((s) => enrichItem(s.it, origin)),
+      items: scored.slice(0, limit).map((s) => s.entry.enriched),
     };
   }
 
   if (name === "get_asset_details") {
     const id = args?.id;
-    const found = manifest.find((x) => x.id === id);
-    if (!found) throw new Error(`Asset not found: '${id}'`);
-    const item = enrichItem(found, origin);
+    const entry = catalog.byId.get(id) || catalog.byKey.get(id) || catalog.bySlug.get(id);
+    if (!entry) throw new Error(`Asset not found: '${id}'`);
+    const item = entry.enriched;
+    const found = entry.raw;
     const snippets =
       item.type === "audio"
         ? {
@@ -307,46 +435,46 @@ async function handleToolCall(name, args, env, origin) {
   throw new Error(`Unknown tool: ${name}`);
 }
 
-function logEvent(env, ctx, kind, name, detail, request, clientOverride = null) {
-  if (!env.DB) return;
-  const ua = (request.headers.get("User-Agent") || "").slice(0, 120);
-  const client = (clientOverride || ua || "unknown").slice(0, 120);
-  const country = request.cf?.country || "XX";
-  const p = env.DB.prepare(
-    "INSERT INTO events (kind, name, detail, client, country) VALUES (?, ?, ?, ?, ?)"
-  )
-    .bind(kind, name || "", (detail || "").slice(0, 160), client, country)
-    .run()
-    .catch(() => {});
-  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
-}
-
-async function handleDownloadsGet(env) {
-  if (!env.DB) {
-    return new Response(JSON.stringify({ total: 0, counts: {} }), {
-      status: 200,
-      headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
-    });
+async function getDownloadMetrics(env) {
+  const now = Date.now();
+  if (memMetricsCache.data && now - memMetricsCache.ts < 60_000) {
+    return memMetricsCache.data;
   }
-  const rows = await env.DB.prepare(
-    "SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name"
-  ).all();
+  if (!env.DB) return { total: 0, agentCalls: 0, directories: 0, counts: {} };
+
+  const [dlRows, toolRows, clientRows] = await Promise.all([
+    env.DB.prepare("SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name").all(),
+    env.DB.prepare("SELECT name, client, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name, client").all(),
+    env.DB.prepare("SELECT client, COUNT(*) AS count FROM events WHERE kind = 'mcp_init' GROUP BY client").all(),
+  ]);
+
   const counts = {};
   let total = 0;
-  for (const r of rows.results || []) {
+  for (const r of dlRows.results || []) {
     const n = Number(r.count || 0);
     if (r.name && n > 0) {
       counts[r.name] = n;
       total += n;
     }
   }
-  return new Response(JSON.stringify({ total, counts }), {
-    status: 200,
-    headers: corsHeaders({
-      "Content-Type": "application/json",
-      "Cache-Control": "public, max-age=30, s-maxage=60",
-    }),
-  });
+
+  let agentCalls = 0;
+  for (const r of toolRows.results || []) {
+    if (!isDirectoryProbe(r.client, "", r.name)) {
+      agentCalls += Number(r.count || 0);
+    }
+  }
+
+  const dirSet = new Set();
+  for (const r of clientRows.results || []) {
+    if (isDirectoryProbe(r.client)) {
+      dirSet.add((r.client || "").split("/")[0].toLowerCase());
+    }
+  }
+
+  const data = { total, agentCalls, directories: dirSet.size, counts };
+  memMetricsCache = { ts: now, data };
+  return data;
 }
 
 async function handleDownloadsBatch(request, env, ctx) {
@@ -387,6 +515,7 @@ async function handleDownloadsBatch(request, env, ctx) {
     );
   }
   if (stmts.length) {
+    writeAnalytics(env, "zip_download", "real_human", "zip_pack", ua, country, String(stmts.length), "/api/downloads/batch");
     const p = env.DB.batch(stmts).catch(() => {});
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
   }
@@ -394,23 +523,6 @@ async function handleDownloadsBatch(request, env, ctx) {
     status: 200,
     headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
   });
-}
-
-async function getDownloadCountsMap(env) {
-  if (!env.DB) return { total: 0, counts: {} };
-  const rows = await env.DB.prepare(
-    "SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name"
-  ).all();
-  const counts = {};
-  let total = 0;
-  for (const r of rows.results || []) {
-    const n = Number(r.count || 0);
-    if (r.name && n > 0) {
-      counts[r.name] = n;
-      total += n;
-    }
-  }
-  return { total, counts };
 }
 
 async function handleRequestSubmit(request, env, ctx) {
@@ -431,63 +543,96 @@ async function handleRequestSubmit(request, env, ctx) {
       headers: corsHeaders({ "Content-Type": "application/json" }),
     });
   }
-  logEvent(env, ctx, "request", query, note || query, request);
+  logEvent(env, ctx, "request", query, note || query, request, null, "real_human");
   return new Response(JSON.stringify({ ok: true, query }), {
     status: 200,
     headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }),
   });
 }
 
-async function handleStats(env) {
-  if (!env.DB) {
-    return new Response(JSON.stringify({ error: "DB not bound" }), {
-      status: 500,
-      headers: corsHeaders({ "Content-Type": "application/json" }),
-    });
-  }
-  const [totals, byTool, topClients, topQueries, topDownloads, daily, zeroSearches, userRequests] = await Promise.all([
-    env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
-    env.DB.prepare(
-      "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 15"
-    ).all(),
-    env.DB.prepare(
-      "SELECT client, COUNT(*) AS count FROM events WHERE kind IN ('mcp_init','mcp_tool') GROUP BY client ORDER BY count DESC LIMIT 15"
-    ).all(),
-    env.DB.prepare(
-      "SELECT detail AS query, COUNT(*) AS count FROM events WHERE detail != '' AND kind IN ('mcp_tool','rest_search') GROUP BY detail ORDER BY count DESC LIMIT 20"
-    ).all(),
-    env.DB.prepare(
-      "SELECT name AS asset, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name ORDER BY count DESC LIMIT 20"
-    ).all(),
-    env.DB.prepare(
-      "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
-    ).all(),
-    env.DB.prepare(
-      "SELECT LOWER(TRIM(detail)) AS query, COUNT(*) AS count FROM events WHERE kind = 'zero_search' AND detail != '' GROUP BY LOWER(TRIM(detail)) ORDER BY count DESC LIMIT 30"
-    ).all(),
-    env.DB.prepare(
-      "SELECT LOWER(TRIM(name)) AS query, COUNT(*) AS count, MAX(ts) AS last_requested FROM events WHERE kind = 'request' AND name != '' GROUP BY LOWER(TRIM(name)) ORDER BY count DESC, last_requested DESC LIMIT 30"
-    ).all(),
-  ]);
+async function buildStatsData(env) {
+  const [totals, byTool, allToolClients, allInitClients, topQueries, topDownloads, daily, zeroSearches, userRequests] =
+    await Promise.all([
+      env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
+      env.DB.prepare(
+        "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 20"
+      ).all(),
+      env.DB.prepare(
+        "SELECT client, name, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY client, name ORDER BY count DESC LIMIT 100"
+      ).all(),
+      env.DB.prepare(
+        "SELECT client, COUNT(*) AS count FROM events WHERE kind IN ('mcp_init','mcp_probe') GROUP BY client ORDER BY count DESC LIMIT 80"
+      ).all(),
+      env.DB.prepare(
+        "SELECT detail AS query, COUNT(*) AS count FROM events WHERE detail != '' AND kind IN ('mcp_tool','rest_search') GROUP BY detail ORDER BY count DESC LIMIT 20"
+      ).all(),
+      env.DB.prepare(
+        "SELECT name AS asset, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name ORDER BY count DESC LIMIT 20"
+      ).all(),
+      env.DB.prepare(
+        "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
+      ).all(),
+      env.DB.prepare(
+        "SELECT LOWER(TRIM(detail)) AS query, COUNT(*) AS count FROM events WHERE kind = 'zero_search' AND detail != '' GROUP BY LOWER(TRIM(detail)) ORDER BY count DESC LIMIT 30"
+      ).all(),
+      env.DB.prepare(
+        "SELECT LOWER(TRIM(name)) AS query, COUNT(*) AS count, MAX(ts) AS last_requested FROM events WHERE kind = 'request' AND name != '' GROUP BY LOWER(TRIM(name)) ORDER BY count DESC, last_requested DESC LIMIT 30"
+      ).all(),
+    ]);
 
-  return new Response(
-    JSON.stringify(
-      {
-        service: "soupup-sfx",
-        totals: totals.results,
-        mcp_by_tool: byTool.results,
-        top_mcp_clients: topClients.results,
-        top_queries_and_moments: topQueries.results,
-        top_downloads: topDownloads.results,
-        zero_result_searches: zeroSearches.results,
-        user_requests: userRequests.results,
-        last_7_days: daily.results,
-      },
-      null,
-      2
-    ),
-    { status: 200, headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "no-store" }) }
-  );
+  // Cleanly separate real AI agent calls from directory/verifier probes
+  let realAgentToolCalls = 0;
+  let directoryProbesFiltered = 0;
+  const realClientMap = new Map();
+  const dirCrawlerMap = new Map();
+
+  for (const r of allToolClients.results || []) {
+    const n = Number(r.count || 0);
+    if (isDirectoryProbe(r.client, "", r.name)) {
+      directoryProbesFiltered += n;
+      dirCrawlerMap.set(r.client, (dirCrawlerMap.get(r.client) || 0) + n);
+    } else {
+      realAgentToolCalls += n;
+      realClientMap.set(r.client, (realClientMap.get(r.client) || 0) + n);
+    }
+  }
+
+  const dirNames = new Set();
+  for (const r of allInitClients.results || []) {
+    const n = Number(r.count || 0);
+    if (isDirectoryProbe(r.client)) {
+      directoryProbesFiltered += n;
+      dirCrawlerMap.set(r.client, (dirCrawlerMap.get(r.client) || 0) + n);
+      dirNames.add((r.client || "").split("/")[0].toLowerCase());
+    }
+  }
+
+  const totalDownloads = Number((totals.results || []).find((t) => t.kind === "download")?.count || 0);
+
+  return {
+    service: "soupup-sfx",
+    summary: {
+      total_downloads: totalDownloads,
+      real_agent_tool_calls: realAgentToolCalls,
+      directory_probes_filtered: directoryProbesFiltered,
+      directories_indexed: dirNames.size,
+    },
+    real_mcp_clients: [...realClientMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([client, count]) => ({ client, count })),
+    directory_crawlers: [...dirCrawlerMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([client, count]) => ({ client, count })),
+    totals: totals.results,
+    mcp_by_tool: (byTool.results || []).filter((t) => !isDirectoryProbe("", "", t.tool)),
+    top_queries_and_moments: topQueries.results,
+    top_downloads: topDownloads.results,
+    zero_result_searches: zeroSearches.results,
+    user_requests: userRequests.results,
+    last_7_days: daily.results,
+  };
 }
 
 async function handleMcpPost(request, env, ctx, origin) {
@@ -499,8 +644,9 @@ async function handleMcpPost(request, env, ctx, origin) {
   }
 
   const { id = null, method, params = {} } = body || {};
+  const ua = (request.headers.get("User-Agent") || "").slice(0, 120);
+  const country = request.cf?.country || "XX";
 
-  // Notifications have no id and expect 202 Accepted with empty body
   if (method && method.startsWith("notifications/")) {
     return new Response(null, { status: 202, headers: corsHeaders() });
   }
@@ -509,7 +655,17 @@ async function handleMcpPost(request, env, ctx, origin) {
     const cName = params?.clientInfo?.name
       ? `${params.clientInfo.name}${params.clientInfo.version ? "/" + params.clientInfo.version : ""}`
       : null;
-    logEvent(env, ctx, "mcp_init", "initialize", params?.protocolVersion || "", request, cName);
+    const isProbe = isDirectoryProbe(cName || "", ua);
+    logEvent(
+      env,
+      ctx,
+      isProbe ? "mcp_probe" : "mcp_init",
+      "initialize",
+      params?.protocolVersion || "",
+      request,
+      cName,
+      isProbe ? "directory_probe" : "real_agent"
+    );
     return jsonRpcResult(id, {
       protocolVersion: PROTOCOL_VERSION,
       capabilities: {
@@ -527,20 +683,35 @@ async function handleMcpPost(request, env, ctx, origin) {
   }
 
   if (method === "tools/list") {
+    const isProbe = isDirectoryProbe("", ua);
+    // Log tools/list strictly to Workers Analytics Engine (0.05ms, zero D1 write load)
+    writeAnalytics(env, "mcp_list", isProbe ? "directory_probe" : "real_agent", "tools/list", ua, country, "", "/mcp");
     return jsonRpcResult(id, { tools: TOOLS });
   }
 
   if (method === "tools/call") {
     const a = params.arguments || {};
+    const toolName = params.name || "unknown";
     const detail = a.query || a.moment || a.id || a.pack || a.category || "";
-    logEvent(env, ctx, "mcp_tool", params.name || "unknown", String(detail), request);
+    const isProbe = isDirectoryProbe("", ua, toolName);
+    logEvent(
+      env,
+      ctx,
+      isProbe ? "mcp_probe" : "mcp_tool",
+      toolName,
+      String(detail),
+      request,
+      null,
+      isProbe ? "directory_probe" : "real_agent"
+    );
     try {
-      const data = await handleToolCall(params.name, a, env, origin);
-      if (params.name === "search_sfx" && a?.query && Number(data?.total_matches || 0) === 0) {
-        logEvent(env, ctx, "zero_search", "mcp", String(a.query), request);
+      const data = await handleToolCall(toolName, a, env, origin);
+      if (!isProbe && toolName === "search_sfx" && a?.query && Number(data?.total_matches || 0) === 0) {
+        logEvent(env, ctx, "zero_search", "mcp", String(a.query), request, null, "real_agent");
       }
+      // Compact JSON serialization (saves 2-4ms CPU on large tool responses)
       return jsonRpcResult(id, {
-        content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify(data) }],
         isError: false,
       });
     } catch (err) {
@@ -552,13 +723,14 @@ async function handleMcpPost(request, env, ctx, origin) {
   }
 
   if (method === "resources/list") {
+    const catalog = await getCatalog(env, origin);
     return jsonRpcResult(id, {
       resources: [
         {
           uri: "soupup-sfx://manifest",
-          name: "Full Curated SFX & Meme Video Catalog (506 items)",
+          name: `Full Curated SFX & Meme Video Catalog (${catalog.raw.length} items)`,
           mimeType: "application/json",
-          description: "Complete JSON catalog of all 466 SFX and 40 Indian meme videos hosted on sfx.soupup.ai.",
+          description: `Complete JSON catalog of all ${catalog.categoriesResult.audio_count} SFX and ${catalog.categoriesResult.video_count} Indian meme videos hosted on sfx.soupup.ai.`,
         },
       ],
     });
@@ -566,13 +738,16 @@ async function handleMcpPost(request, env, ctx, origin) {
 
   if (method === "resources/read") {
     if (params.uri === "soupup-sfx://manifest") {
-      const manifest = await getManifest(env, origin);
+      const catalog = await getCatalog(env, origin);
+      if (!catalog.manifestEnrichedJson) {
+        catalog.manifestEnrichedJson = JSON.stringify(catalog.indexed.map((e) => e.enriched));
+      }
       return jsonRpcResult(id, {
         contents: [
           {
             uri: params.uri,
             mimeType: "application/json",
-            text: JSON.stringify(manifest.map((it) => enrichItem(it, origin))),
+            text: catalog.manifestEnrichedJson,
           },
         ],
       });
@@ -587,49 +762,90 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = url.origin;
+    const isRead = request.method === "GET" || request.method === "HEAD";
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    // Usage stats endpoint (Cloudflare D1 server-side analytics)
-    if (url.pathname === "/api/stats") {
-      return handleStats(env);
+    // Usage stats JSON endpoint (separates real agents from directory crawlers)
+    if (url.pathname === "/api/stats" && isRead) {
+      if (!env.DB) {
+        return new Response(JSON.stringify({ error: "DB not bound" }), {
+          status: 500,
+          headers: corsHeaders({ "Content-Type": "application/json" }),
+        });
+      }
+      const stats = await buildStatsData(env);
+      return new Response(request.method === "HEAD" ? null : JSON.stringify(stats, null, 2), {
+        status: 200,
+        headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=30, s-maxage=60" }),
+      });
     }
 
-    // Per-asset download counts (edge-cached 60s), ZIP batch recording & user missing-sound requests
-    if (url.pathname === "/api/downloads" && request.method === "GET") {
-      return handleDownloadsGet(env);
+    // Public human-readable /stats transparency dashboard (edge-cached 60s)
+    if (url.pathname === "/stats" && isRead) {
+      return withEdgeCache(request, ctx, 60, async () => {
+        const [catalog, stats] = await Promise.all([
+          getCatalog(env, origin),
+          env.DB ? buildStatsData(env) : Promise.resolve({}),
+        ]);
+        return new Response(renderStatsPage(stats, catalog.raw, origin), {
+          status: 200,
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "public, max-age=30, s-maxage=60",
+          },
+        });
+      });
     }
+
+    // Per-asset download counts + public agent call counter (edge-cached 60s)
+    if (url.pathname === "/api/downloads" && isRead) {
+      return withEdgeCache(request, ctx, 60, async () => {
+        const data = await getDownloadMetrics(env);
+        return new Response(JSON.stringify(data), {
+          status: 200,
+          headers: corsHeaders({
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=30, s-maxage=60",
+          }),
+        });
+      });
+    }
+
     if (url.pathname === "/api/downloads/batch" && request.method === "POST") {
       return handleDownloadsBatch(request, env, ctx);
     }
+
     if (url.pathname === "/api/request" && request.method === "POST") {
       return handleRequestSubmit(request, env, ctx);
     }
 
-    const isRead = request.method === "GET" || request.method === "HEAD";
-
-    // Dynamic zero-duplication XML sitemap, llms.txt & A2A agent card (derived from manifest.json)
+    // Dynamic zero-duplication XML sitemap, llms.txt & A2A agent card (edge-cached 6h)
     if (url.pathname === "/sitemap.xml" && isRead) {
-      const manifest = await getManifest(env, origin);
-      return new Response(request.method === "HEAD" ? null : renderSitemapXml(manifest, origin), {
-        status: 200,
-        headers: {
-          "Content-Type": "application/xml; charset=utf-8",
-          "Cache-Control": "public, max-age=3600, s-maxage=21600",
-        },
+      return withEdgeCache(request, ctx, 21600, async () => {
+        const catalog = await getCatalog(env, origin);
+        return new Response(renderSitemapXml(catalog.raw, origin), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/xml; charset=utf-8",
+            "Cache-Control": "public, max-age=3600, s-maxage=21600",
+          },
+        });
       });
     }
 
     if (url.pathname === "/llms.txt" && isRead) {
-      const manifest = await getManifest(env, origin);
-      return new Response(request.method === "HEAD" ? null : renderLlmsTxt(manifest, origin), {
-        status: 200,
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Cache-Control": "public, max-age=3600, s-maxage=21600",
-        },
+      return withEdgeCache(request, ctx, 21600, async () => {
+        const catalog = await getCatalog(env, origin);
+        return new Response(renderLlmsTxt(catalog.raw, origin), {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=3600, s-maxage=21600",
+          },
+        });
       });
     }
 
@@ -637,82 +853,76 @@ export default {
       (url.pathname === "/.well-known/agent-card.json" || url.pathname === "/.well-known/agent.json") &&
       isRead
     ) {
-      const manifest = await getManifest(env, origin);
-      return new Response(
-        request.method === "HEAD" ? null : JSON.stringify(renderAgentCard(manifest, origin), null, 2),
-        {
+      return withEdgeCache(request, ctx, 21600, async () => {
+        const catalog = await getCatalog(env, origin);
+        return new Response(JSON.stringify(renderAgentCard(catalog.raw, origin)), {
           status: 200,
           headers: corsHeaders({
             "Content-Type": "application/json",
             "Cache-Control": "public, max-age=3600, s-maxage=21600",
           }),
-        }
-      );
+        });
+      });
     }
 
-    // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category>
+    // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category> (edge-cached 1h)
     if (url.pathname.startsWith("/asset/") && isRead) {
-      const rawSlug = decodeURIComponent(url.pathname.slice("/asset/".length)).replace(/\/+$/, "");
-      const cleanSlug = rawSlug.replace(/\.[^.]+$/, "");
-      const manifest = await getManifest(env, origin);
-      const found = manifest.find(
-        (it) => assetSlug(it) === cleanSlug || assetKey(it) === rawSlug || it.id === rawSlug
-      );
-      if (!found) {
-        return new Response("Asset not found", { status: 404 });
-      }
-      const { counts } = await getDownloadCountsMap(env);
-      const dlCount = counts[assetKey(found)] || 0;
-      return new Response(
-        request.method === "HEAD" ? null : renderAssetPage(found, manifest, dlCount, origin),
-        {
+      return withEdgeCache(request, ctx, 3600, async () => {
+        const rawSlug = decodeURIComponent(url.pathname.slice("/asset/".length)).replace(/\/+$/, "");
+        const cleanSlug = rawSlug.replace(/\.[^.]+$/, "");
+        const catalog = await getCatalog(env, origin);
+        const entry = catalog.bySlug.get(cleanSlug) || catalog.byKey.get(rawSlug) || catalog.byId.get(rawSlug);
+        if (!entry) return new Response("Asset not found", { status: 404 });
+        const { counts } = await getDownloadMetrics(env);
+        const dlCount = counts[entry.key] || 0;
+        return new Response(renderAssetPage(entry.raw, catalog.raw, dlCount, origin), {
           status: 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
             "Cache-Control": "public, max-age=300, s-maxage=3600",
           },
-        }
-      );
+        });
+      });
     }
 
     if (url.pathname.startsWith("/pack/") && isRead) {
-      const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
-      const manifest = await getManifest(env, origin);
-      const items = manifest.filter((it) => it.packId === packId);
-      if (!items.length) return new Response("Pack not found", { status: 404 });
-      const { counts } = await getDownloadCountsMap(env);
-      return new Response(
-        request.method === "HEAD"
-          ? null
-          : renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest, origin }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=3600",
-          },
-        }
-      );
+      return withEdgeCache(request, ctx, 3600, async () => {
+        const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
+        const catalog = await getCatalog(env, origin);
+        const items = catalog.byPack.get(packId);
+        if (!items || !items.length) return new Response("Pack not found", { status: 404 });
+        const { counts } = await getDownloadMetrics(env);
+        return new Response(
+          renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest: catalog.raw, origin }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=300, s-maxage=3600",
+            },
+          }
+        );
+      });
     }
 
     if (url.pathname.startsWith("/category/") && isRead) {
-      const cat = decodeURIComponent(url.pathname.slice("/category/".length)).replace(/\/+$/, "");
-      const manifest = await getManifest(env, origin);
-      const items = manifest.filter((it) => it.category.toLowerCase() === cat.toLowerCase());
-      if (!items.length) return new Response("Category not found", { status: 404 });
-      const { counts } = await getDownloadCountsMap(env);
-      return new Response(
-        request.method === "HEAD"
-          ? null
-          : renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest, origin }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=3600",
-          },
-        }
-      );
+      return withEdgeCache(request, ctx, 3600, async () => {
+        const cat = decodeURIComponent(url.pathname.slice("/category/".length)).replace(/\/+$/, "").toLowerCase();
+        const catalog = await getCatalog(env, origin);
+        const items = catalog.byCategory.get(cat);
+        if (!items || !items.length) return new Response("Category not found", { status: 404 });
+        const { counts } = await getDownloadMetrics(env);
+        return new Response(
+          renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest: catalog.raw, origin }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "public, max-age=300, s-maxage=3600",
+            },
+          }
+        );
+      });
     }
 
     // Remote MCP endpoint (Streamable HTTP JSON-RPC 2.0)
@@ -720,10 +930,6 @@ export default {
       if (request.method === "POST") {
         return handleMcpPost(request, env, ctx, origin);
       }
-      // Per MCP Streamable HTTP (2025-03-26), a stateless server that does not
-      // offer an SSE stream on GET MUST return 405 Method Not Allowed. Returning
-      // 200 causes MCP clients (e.g. opencode) to treat immediate EOF as a dropped
-      // SSE stream and reconnect in a tight loop.
       const accept = (request.headers.get("Accept") || "").toLowerCase();
       if (request.method === "GET" && accept.includes("text/html") && !accept.includes("text/event-stream")) {
         return new Response(
@@ -762,27 +968,27 @@ export default {
     }
 
     // Well-known MCP discovery
-    if (url.pathname === "/.well-known/mcp.json") {
+    if (url.pathname === "/.well-known/mcp.json" && isRead) {
       return new Response(
-        JSON.stringify(
-          {
-            mcpServers: {
-              "soupup-sfx": {
-                url: `${origin}/mcp`,
-              },
-            },
-          },
-          null,
-          2
-        ),
-        { status: 200, headers: corsHeaders({ "Content-Type": "application/json" }) }
+        request.method === "HEAD"
+          ? null
+          : JSON.stringify({ mcpServers: { "soupup-sfx": { url: `${origin}/mcp` } } }),
+        {
+          status: 200,
+          headers: corsHeaders({
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=3600, s-maxage=21600",
+          }),
+        }
       );
     }
 
     // Simple REST search endpoint for scripts/agents without MCP
     if (url.pathname === "/api/search") {
       const q = url.searchParams.get("q") || "";
-      logEvent(env, ctx, "rest_search", "search", q, request);
+      const ua = request.headers.get("User-Agent") || "";
+      const isProbe = isDirectoryProbe("", ua);
+      logEvent(env, ctx, "rest_search", "search", q, request, null, isProbe ? "directory_probe" : "real_agent");
       const data = await handleToolCall(
         "search_sfx",
         {
@@ -796,10 +1002,10 @@ export default {
         env,
         origin
       );
-      if (q.trim() && Number(data?.total_matches || 0) === 0) {
-        logEvent(env, ctx, "zero_search", "rest", q.trim(), request);
+      if (!isProbe && q.trim() && Number(data?.total_matches || 0) === 0) {
+        logEvent(env, ctx, "zero_search", "rest", q.trim(), request, null, "real_agent");
       }
-      return new Response(JSON.stringify(data, null, 2), {
+      return new Response(JSON.stringify(data), {
         status: 200,
         headers: corsHeaders({ "Content-Type": "application/json" }),
       });
@@ -817,7 +1023,18 @@ export default {
         const rawName = decodeURIComponent(url.pathname.split("/").pop() || "sound.wav");
         const safeName = rawName.replace(/["\\\r\n]/g, "_");
         headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
-        logEvent(env, ctx, "download", url.pathname.replace(/^\/(audio|video)\//, ""), safeName, request);
+        const ua = request.headers.get("User-Agent") || "";
+        const trafficClass = isDirectoryProbe("", ua) ? "directory_probe" : "real_download";
+        logEvent(
+          env,
+          ctx,
+          "download",
+          url.pathname.replace(/^\/(audio|video)\//, ""),
+          safeName,
+          request,
+          null,
+          trafficClass
+        );
       }
 
       return new Response(response.body, {

@@ -13,6 +13,7 @@
       "/.well-known/*",
       "/sitemap.xml",
       "/llms.txt",
+      "/stats",
       "/asset/*",
       "/pack/*",
       "/category/*",
@@ -21,6 +22,12 @@
       "/video/*"
     ]
   },
+  "analytics_engine_datasets": [
+    {
+      "binding": "ANALYTICS",
+      "dataset": "soupup_sfx_events"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
