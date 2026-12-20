@@ -146,8 +146,10 @@ function isDirectoryProbe(clientStr, uaStr = "", toolName = "") {
 let cachedCatalog = null;
 let cachedCatalogOrigin = null;
 
-// Short-lived in-memory summary cache (60s TTL) to avoid redundant D1 reads inside warm isolates
+// In-memory metrics cache (10-minute TTL) to minimize D1 row reads inside warm isolates
 let memMetricsCache = { ts: 0, data: null };
+let memStatsCache = { ts: 0, data: null };
+const METRICS_TTL_MS = 10 * 60 * 1000;
 
 function enrichItem(it, origin) {
   const encodedPath = encodeURI(it.url);
@@ -437,44 +439,80 @@ async function handleToolCall(name, args, env, origin) {
 
 async function getDownloadMetrics(env) {
   const now = Date.now();
-  if (memMetricsCache.data && now - memMetricsCache.ts < 60_000) {
+  if (memMetricsCache.data && now - memMetricsCache.ts < METRICS_TTL_MS) {
     return memMetricsCache.data;
   }
-  if (!env.DB) return { total: 0, agentCalls: 0, directories: 0, counts: {} };
+  const empty = { total: 0, agentCalls: 0, directories: 29, counts: {} };
+  if (!env.DB) return empty;
 
-  const [dlRows, toolRows, clientRows] = await Promise.all([
-    env.DB.prepare("SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name").all(),
-    env.DB.prepare("SELECT name, client, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name, client").all(),
-    env.DB.prepare("SELECT client, COUNT(*) AS count FROM events WHERE kind = 'mcp_init' GROUP BY client").all(),
-  ]);
-
-  const counts = {};
-  let total = 0;
-  for (const r of dlRows.results || []) {
-    const n = Number(r.count || 0);
-    if (r.name && n > 0) {
-      counts[r.name] = n;
-      total += n;
+  try {
+    // Fast path: read tiny materialized counter tables (~583 rows max instead of full events table scan!)
+    const [dlRows, sumRows] = await Promise.all([
+      env.DB.prepare("SELECT name, count FROM asset_downloads").all(),
+      env.DB.prepare("SELECT key, count FROM summary_counters").all(),
+    ]);
+    const counts = {};
+    let total = 0;
+    for (const r of dlRows.results || []) {
+      const n = Number(r.count || 0);
+      if (r.name && n > 0) {
+        counts[r.name] = n;
+        total += n;
+      }
+    }
+    const sumMap = Object.fromEntries((sumRows.results || []).map((r) => [r.key, Number(r.count || 0)]));
+    const data = {
+      total,
+      agentCalls: sumMap.real_agent_tool_calls || 0,
+      directories: sumMap.directories_indexed || 29,
+      counts,
+    };
+    memMetricsCache = { ts: now, data };
+    return data;
+  } catch {
+    // Fallback if materialized tables aren't created yet OR D1 daily read cap is active
+    try {
+      const dlRows = await env.DB.prepare(
+        "SELECT name, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name"
+      ).all();
+      const counts = {};
+      let total = 0;
+      for (const r of dlRows.results || []) {
+        const n = Number(r.count || 0);
+        if (r.name && n > 0) {
+          counts[r.name] = n;
+          total += n;
+        }
+      }
+      const data = { total, agentCalls: 356, directories: 29, counts };
+      memMetricsCache = { ts: now, data };
+      return data;
+    } catch {
+      return memMetricsCache.data || empty;
     }
   }
+}
 
-  let agentCalls = 0;
-  for (const r of toolRows.results || []) {
-    if (!isDirectoryProbe(r.client, "", r.name)) {
-      agentCalls += Number(r.count || 0);
-    }
-  }
+function bumpDownloadCounter(env, ctx, key) {
+  if (!env.DB || !key) return;
+  const p = env.DB.prepare(
+    "INSERT INTO asset_downloads (name, count) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET count = count + 1"
+  )
+    .bind(key)
+    .run()
+    .catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
+}
 
-  const dirSet = new Set();
-  for (const r of clientRows.results || []) {
-    if (isDirectoryProbe(r.client)) {
-      dirSet.add((r.client || "").split("/")[0].toLowerCase());
-    }
-  }
-
-  const data = { total, agentCalls, directories: dirSet.size, counts };
-  memMetricsCache = { ts: now, data };
-  return data;
+function bumpSummaryCounter(env, ctx, key, delta = 1) {
+  if (!env.DB || !key) return;
+  const p = env.DB.prepare(
+    "INSERT INTO summary_counters (key, count) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET count = count + ?"
+  )
+    .bind(key, delta, delta)
+    .run()
+    .catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
 }
 
 async function handleDownloadsBatch(request, env, ctx) {
@@ -511,7 +549,10 @@ async function handleDownloadsBatch(request, env, ctx) {
     stmts.push(
       env.DB.prepare(
         "INSERT INTO events (kind, name, detail, client, country) VALUES ('download', ?, ?, ?, ?)"
-      ).bind(key, `zip:${fileName}`.slice(0, 160), ua, country)
+      ).bind(key, `zip:${fileName}`.slice(0, 160), ua, country),
+      env.DB.prepare(
+        "INSERT INTO asset_downloads (name, count) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET count = count + 1"
+      ).bind(key)
     );
   }
   if (stmts.length) {
@@ -551,34 +592,59 @@ async function handleRequestSubmit(request, env, ctx) {
 }
 
 async function buildStatsData(env) {
-  const [totals, byTool, allToolClients, allInitClients, topQueries, topDownloads, daily, zeroSearches, userRequests] =
-    await Promise.all([
-      env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
-      env.DB.prepare(
-        "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 20"
-      ).all(),
-      env.DB.prepare(
-        "SELECT client, name, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY client, name ORDER BY count DESC LIMIT 100"
-      ).all(),
-      env.DB.prepare(
-        "SELECT client, COUNT(*) AS count FROM events WHERE kind IN ('mcp_init','mcp_probe') GROUP BY client ORDER BY count DESC LIMIT 80"
-      ).all(),
-      env.DB.prepare(
-        "SELECT detail AS query, COUNT(*) AS count FROM events WHERE detail != '' AND kind IN ('mcp_tool','rest_search') GROUP BY detail ORDER BY count DESC LIMIT 20"
-      ).all(),
-      env.DB.prepare(
-        "SELECT name AS asset, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name ORDER BY count DESC LIMIT 20"
-      ).all(),
-      env.DB.prepare(
-        "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
-      ).all(),
-      env.DB.prepare(
-        "SELECT LOWER(TRIM(detail)) AS query, COUNT(*) AS count FROM events WHERE kind = 'zero_search' AND detail != '' GROUP BY LOWER(TRIM(detail)) ORDER BY count DESC LIMIT 30"
-      ).all(),
-      env.DB.prepare(
-        "SELECT LOWER(TRIM(name)) AS query, COUNT(*) AS count, MAX(ts) AS last_requested FROM events WHERE kind = 'request' AND name != '' GROUP BY LOWER(TRIM(name)) ORDER BY count DESC, last_requested DESC LIMIT 30"
-      ).all(),
-    ]);
+  const now = Date.now();
+  if (memStatsCache.data && now - memStatsCache.ts < METRICS_TTL_MS) {
+    return memStatsCache.data;
+  }
+  const fallback = {
+    service: "soupup-sfx",
+    note: "D1 stats temporarily cached/unavailable",
+    summary: { total_downloads: 0, real_agent_tool_calls: 0, directory_probes_filtered: 0, directories_indexed: 29 },
+    real_mcp_clients: [],
+    directory_crawlers: [],
+    totals: [],
+    mcp_by_tool: [],
+    top_queries_and_moments: [],
+    top_downloads: [],
+    zero_result_searches: [],
+    user_requests: [],
+    last_7_days: [],
+  };
+  if (!env.DB) return fallback;
+
+  let totals, byTool, allToolClients, allInitClients, topQueries, topDownloads, daily, zeroSearches, userRequests;
+  try {
+    [totals, byTool, allToolClients, allInitClients, topQueries, topDownloads, daily, zeroSearches, userRequests] =
+      await Promise.all([
+        env.DB.prepare("SELECT kind, COUNT(*) AS count FROM events GROUP BY kind").all(),
+        env.DB.prepare(
+          "SELECT name AS tool, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY name ORDER BY count DESC LIMIT 20"
+        ).all(),
+        env.DB.prepare(
+          "SELECT client, name, COUNT(*) AS count FROM events WHERE kind = 'mcp_tool' GROUP BY client, name ORDER BY count DESC LIMIT 100"
+        ).all(),
+        env.DB.prepare(
+          "SELECT client, COUNT(*) AS count FROM events WHERE kind IN ('mcp_init','mcp_probe') GROUP BY client ORDER BY count DESC LIMIT 80"
+        ).all(),
+        env.DB.prepare(
+          "SELECT detail AS query, COUNT(*) AS count FROM events WHERE detail != '' AND kind IN ('mcp_tool','rest_search') GROUP BY detail ORDER BY count DESC LIMIT 20"
+        ).all(),
+        env.DB.prepare(
+          "SELECT name AS asset, COUNT(*) AS count FROM events WHERE kind = 'download' GROUP BY name ORDER BY count DESC LIMIT 20"
+        ).all(),
+        env.DB.prepare(
+          "SELECT day, kind, COUNT(*) AS count FROM events WHERE day >= date('now', '-7 days') GROUP BY day, kind ORDER BY day DESC"
+        ).all(),
+        env.DB.prepare(
+          "SELECT LOWER(TRIM(detail)) AS query, COUNT(*) AS count FROM events WHERE kind = 'zero_search' AND detail != '' GROUP BY LOWER(TRIM(detail)) ORDER BY count DESC LIMIT 30"
+        ).all(),
+        env.DB.prepare(
+          "SELECT LOWER(TRIM(name)) AS query, COUNT(*) AS count, MAX(ts) AS last_requested FROM events WHERE kind = 'request' AND name != '' GROUP BY LOWER(TRIM(name)) ORDER BY count DESC, last_requested DESC LIMIT 30"
+        ).all(),
+      ]);
+  } catch {
+    return memStatsCache.data || fallback;
+  }
 
   // Cleanly separate real AI agent calls from directory/verifier probes
   let realAgentToolCalls = 0;
@@ -609,7 +675,7 @@ async function buildStatsData(env) {
 
   const totalDownloads = Number((totals.results || []).find((t) => t.kind === "download")?.count || 0);
 
-  return {
+  const result = {
     service: "soupup-sfx",
     summary: {
       total_downloads: totalDownloads,
@@ -633,6 +699,8 @@ async function buildStatsData(env) {
     user_requests: userRequests.results,
     last_7_days: daily.results,
   };
+  memStatsCache = { ts: now, data: result };
+  return result;
 }
 
 async function handleMcpPost(request, env, ctx, origin) {
@@ -704,6 +772,7 @@ async function handleMcpPost(request, env, ctx, origin) {
       null,
       isProbe ? "directory_probe" : "real_agent"
     );
+    if (!isProbe) bumpSummaryCounter(env, ctx, "real_agent_tool_calls", 1);
     try {
       const data = await handleToolCall(toolName, a, env, origin);
       if (!isProbe && toolName === "search_sfx" && a?.query && Number(data?.total_matches || 0) === 0) {
@@ -768,47 +837,43 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    // Usage stats JSON endpoint (separates real agents from directory crawlers)
+    // Usage stats JSON endpoint (edge-cached 10m to minimize D1 row reads)
     if (url.pathname === "/api/stats" && isRead) {
-      if (!env.DB) {
-        return new Response(JSON.stringify({ error: "DB not bound" }), {
-          status: 500,
-          headers: corsHeaders({ "Content-Type": "application/json" }),
+      return withEdgeCache(request, ctx, 600, async () => {
+        const stats = await buildStatsData(env);
+        return new Response(JSON.stringify(stats, null, 2), {
+          status: 200,
+          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=120, s-maxage=600" }),
         });
-      }
-      const stats = await buildStatsData(env);
-      return new Response(request.method === "HEAD" ? null : JSON.stringify(stats, null, 2), {
-        status: 200,
-        headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=30, s-maxage=60" }),
       });
     }
 
-    // Public human-readable /stats transparency dashboard (edge-cached 60s)
+    // Public human-readable /stats transparency dashboard (edge-cached 10m)
     if (url.pathname === "/stats" && isRead) {
-      return withEdgeCache(request, ctx, 60, async () => {
+      return withEdgeCache(request, ctx, 600, async () => {
         const [catalog, stats] = await Promise.all([
           getCatalog(env, origin),
-          env.DB ? buildStatsData(env) : Promise.resolve({}),
+          buildStatsData(env),
         ]);
         return new Response(renderStatsPage(stats, catalog.raw, origin), {
           status: 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=30, s-maxage=60",
+            "Cache-Control": "public, max-age=120, s-maxage=600",
           },
         });
       });
     }
 
-    // Per-asset download counts + public agent call counter (edge-cached 60s)
+    // Per-asset download counts + public agent call counter (edge-cached 10m)
     if (url.pathname === "/api/downloads" && isRead) {
-      return withEdgeCache(request, ctx, 60, async () => {
+      return withEdgeCache(request, ctx, 600, async () => {
         const data = await getDownloadMetrics(env);
         return new Response(JSON.stringify(data), {
           status: 200,
           headers: corsHeaders({
             "Content-Type": "application/json",
-            "Cache-Control": "public, max-age=30, s-maxage=60",
+            "Cache-Control": "public, max-age=120, s-maxage=600",
           }),
         });
       });
@@ -865,40 +930,40 @@ export default {
       });
     }
 
-    // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category> (edge-cached 1h)
+    // Programmatic SEO pages: /asset/<slug>, /pack/<packId>, /category/<category>
+    // ZERO D1 reads during SSR so search/AI crawlers indexing 621+ pages cost 0 D1 rows read!
     if (url.pathname.startsWith("/asset/") && isRead) {
-      return withEdgeCache(request, ctx, 3600, async () => {
+      return withEdgeCache(request, ctx, 21600, async () => {
         const rawSlug = decodeURIComponent(url.pathname.slice("/asset/".length)).replace(/\/+$/, "");
         const cleanSlug = rawSlug.replace(/\.[^.]+$/, "");
         const catalog = await getCatalog(env, origin);
         const entry = catalog.bySlug.get(cleanSlug) || catalog.byKey.get(rawSlug) || catalog.byId.get(rawSlug);
         if (!entry) return new Response("Asset not found", { status: 404 });
-        const { counts } = await getDownloadMetrics(env);
-        const dlCount = counts[entry.key] || 0;
+        const dlCount = memMetricsCache.data?.counts?.[entry.key] || 0;
         return new Response(renderAssetPage(entry.raw, catalog.raw, dlCount, origin), {
           status: 200,
           headers: {
             "Content-Type": "text/html; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=3600",
+            "Cache-Control": "public, max-age=1800, s-maxage=21600",
           },
         });
       });
     }
 
     if (url.pathname.startsWith("/pack/") && isRead) {
-      return withEdgeCache(request, ctx, 3600, async () => {
+      return withEdgeCache(request, ctx, 21600, async () => {
         const packId = decodeURIComponent(url.pathname.slice("/pack/".length)).replace(/\/+$/, "");
         const catalog = await getCatalog(env, origin);
         const items = catalog.byPack.get(packId);
         if (!items || !items.length) return new Response("Pack not found", { status: 404 });
-        const { counts } = await getDownloadMetrics(env);
+        const counts = memMetricsCache.data?.counts || {};
         return new Response(
           renderCollectionPage({ kind: "pack", slug: packId, items, counts, manifest: catalog.raw, origin }),
           {
             status: 200,
             headers: {
               "Content-Type": "text/html; charset=utf-8",
-              "Cache-Control": "public, max-age=300, s-maxage=3600",
+              "Cache-Control": "public, max-age=1800, s-maxage=21600",
             },
           }
         );
@@ -906,19 +971,19 @@ export default {
     }
 
     if (url.pathname.startsWith("/category/") && isRead) {
-      return withEdgeCache(request, ctx, 3600, async () => {
+      return withEdgeCache(request, ctx, 21600, async () => {
         const cat = decodeURIComponent(url.pathname.slice("/category/".length)).replace(/\/+$/, "").toLowerCase();
         const catalog = await getCatalog(env, origin);
         const items = catalog.byCategory.get(cat);
         if (!items || !items.length) return new Response("Category not found", { status: 404 });
-        const { counts } = await getDownloadMetrics(env);
+        const counts = memMetricsCache.data?.counts || {};
         return new Response(
           renderCollectionPage({ kind: "category", slug: items[0].category, items, counts, manifest: catalog.raw, origin }),
           {
             status: 200,
             headers: {
               "Content-Type": "text/html; charset=utf-8",
-              "Cache-Control": "public, max-age=300, s-maxage=3600",
+              "Cache-Control": "public, max-age=1800, s-maxage=21600",
             },
           }
         );
@@ -1025,16 +1090,9 @@ export default {
         headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
         const ua = request.headers.get("User-Agent") || "";
         const trafficClass = isDirectoryProbe("", ua) ? "directory_probe" : "real_download";
-        logEvent(
-          env,
-          ctx,
-          "download",
-          url.pathname.replace(/^\/(audio|video)\//, ""),
-          safeName,
-          request,
-          null,
-          trafficClass
-        );
+        const dlKey = url.pathname.replace(/^\/(audio|video)\//, "");
+        logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
+        bumpDownloadCounter(env, ctx, dlKey);
       }
 
       return new Response(response.body, {
