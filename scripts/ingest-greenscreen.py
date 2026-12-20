@@ -19,15 +19,19 @@ Usage:
   python3 scripts/ingest-greenscreen.py --batch scale --target 1200 # resumable bulk scale to 1,200+
 """
 
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from statistics import median
+import yt_dlp
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
 LOCAL_MANIFEST = PUBLIC / "greenscreen-manifest.json"
 STATE_FILE = ROOT / ".wrangler" / "gs-ingest-state.json"
+CANDIDATES_CACHE = ROOT / ".wrangler" / "gs-candidates-cache.json"
+YTDLP_CACHE = ROOT / ".wrangler" / "ytdlp-cache"
+_TLS = threading.local()
 
 CF_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "a421da34a2fdcfdc51b69da454210e22")
 R2_BUCKET = "soupup-greenscreen"
@@ -314,12 +318,36 @@ def detect_greenscreen(mp4_path, dur):
     mr, mg, mb = int(median(rs)), int(median(gs)), int(median(bs))
     return (True, round(ratio, 3), f"0x{mr:02x}{mg:02x}{mb:02x}")
 
+def get_thread_ydl(workdir):
+    ydl = getattr(_TLS, "ydl", None)
+    if ydl is None or getattr(_TLS, "workdir", None) != workdir:
+        YTDLP_CACHE.mkdir(parents=True, exist_ok=True)
+        opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+            "cachedir": str(YTDLP_CACHE),
+            "socket_timeout": 35,
+            "retries": 3,
+            "fragment_retries": 2,
+            "source_address": "0.0.0.0",
+            "extractor_args": {"youtube": {"player_skip": ["webpage", "configs"]}},
+            "format": "18/best[height<=480][ext=mp4]/best[height<=720][ext=mp4]/bestvideo[height<=720]+bestaudio/best[height<=720]",
+            "merge_output_format": "mp4",
+            "max_filesize": 24 * 1024 * 1024,
+            "outtmpl": str(workdir / "%(id)s_raw.%(ext)s"),
+        }
+        ydl = yt_dlp.YoutubeDL(opts)
+        _TLS.ydl = ydl
+        _TLS.workdir = workdir
+    return ydl
+
 def yt_search(query, count=5):
     try:
         out = subprocess.check_output(
-            ["yt-dlp", f"ytsearch{count}:{query}", "--flat-playlist", "--dump-json", "--no-warnings"],
+            ["yt-dlp", "-4", "--socket-timeout", "20", f"ytsearch{count}:{query}", "--flat-playlist", "--dump-json", "--no-warnings"],
             text=True,
-            timeout=25,
+            timeout=45,
         )
     except Exception:
         return []
@@ -342,24 +370,17 @@ def yt_search(query, count=5):
 
 def process_one_video(vid_info, category, slug_hint, extra_tags, workdir):
     yt_id = vid_info["id"]
-    raw_mp4 = workdir / f"{yt_id}_raw.mp4"
     out_mp4 = workdir / f"{yt_id}_out.mp4"
     out_jpg = workdir / f"{yt_id}_thumb.jpg"
     try:
-        subprocess.run(
-            [
-                "yt-dlp", "-q", "--no-warnings", "--no-playlist", "--retries", "2",
-                "-f", "18/best[height<=720][ext=mp4]/bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]",
-                "--merge-output-format", "mp4",
-                "--max-filesize", "24M",
-                "-o", str(raw_mp4),
-                vid_info["url"],
-            ],
-            check=True,
-            timeout=65,
-        )
-        if not raw_mp4.exists() or raw_mp4.stat().st_size < 15_000:
-            return None
+        ydl = get_thread_ydl(workdir)
+        ydl.download([vid_info["url"]])
+        raw_candidates = [p for p in workdir.glob(f"{yt_id}_raw.*") if not p.name.endswith(".part")]
+        if not raw_candidates:
+            return ("err", yt_id, "no_file_downloaded")
+        raw_mp4 = max(raw_candidates, key=lambda p: p.stat().st_size)
+        if raw_mp4.stat().st_size < 15_000:
+            return ("err", yt_id, "file_too_small")
 
         dur = float(subprocess.check_output(
             ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(raw_mp4)],
@@ -458,9 +479,9 @@ def process_one_video(vid_info, category, slug_hint, extra_tags, workdir):
         }
         return ("ok", entry)
     except Exception as e:
-        return ("err", yt_id, str(e)[:120])
+        return ("err", yt_id, str(e).splitlines()[0][:120])
     finally:
-        for p in (raw_mp4, out_mp4, out_jpg):
+        for p in list(workdir.glob(f"{yt_id}_raw.*")) + [out_mp4, out_jpg]:
             p.unlink(missing_ok=True)
 
 def save_manifest(manifest):
@@ -473,7 +494,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--batch", choices=["launch", "scale"], default="launch")
     ap.add_argument("--target", type=int, default=1200)
-    ap.add_argument("--workers", type=int, default=6)
+    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--refresh-search", action="store_true")
     args = ap.parse_args()
 
     manifest = json.loads(LOCAL_MANIFEST.read_text()) if LOCAL_MANIFEST.exists() else []
@@ -482,11 +504,11 @@ def main():
     seen_sha = {it.get("sha256") for it in manifest if it.get("sha256")}
 
     workdir = Path(tempfile.mkdtemp(prefix="gs_ingest_"))
-    print(f"Loaded existing green screen manifest: {len(manifest)} clips. Batch={args.batch}, workers={args.workers}")
+    print(f"Loaded existing green screen manifest: {len(manifest)} clips. Batch={args.batch}, workers={args.workers}", flush=True)
 
     tasks = []
     if args.batch == "launch":
-        print(f"Searching YouTube for {len(LAUNCH_SPECS)} curated trending green screen specs...")
+        print(f"Searching YouTube for {len(LAUNCH_SPECS)} curated trending green screen specs...", flush=True)
         def find_for_spec(spec):
             q, cat, slug, tags = spec
             if slug in seen_slugs:
@@ -497,73 +519,110 @@ def main():
                     return (h, cat, slug, tags)
             return None
 
-        with ThreadPoolExecutor(max_workers=10) as ex:
+        with ThreadPoolExecutor(max_workers=6) as ex:
             for r in ex.map(find_for_spec, LAUNCH_SPECS):
                 if r:
                     tasks.append(r)
     else:
-        print(f"Scaling mode: harvesting up to {args.target} verified green screens across {len(SCALE_SEEDS)} seeds...")
-        def find_seed(seed):
-            q, cat, cnt = seed
-            return [(h, cat, None, [cat.replace("gs-", "").replace("-", " ")]) for h in yt_search(q, cnt)]
+        cached = None
+        if CANDIDATES_CACHE.exists() and not args.refresh_search:
+            try:
+                cached = json.loads(CANDIDATES_CACHE.read_text())
+            except Exception:
+                cached = None
 
-        with ThreadPoolExecutor(max_workers=8) as ex:
+        if cached and len(cached) >= 200:
+            print(f"Loaded {len(cached)} cached YouTube candidates from {CANDIDATES_CACHE.name} (filtering already-ingested)...", flush=True)
             reserved_slugs = set(seen_slugs)
-            for arr in ex.map(find_seed, SCALE_SEEDS):
-                for h, cat, _, tags in arr:
-                    if h["id"] not in seen_yt:
-                        seen_yt.add(h["id"])
-                        base = slugify(h["title"]) or f"greenscreen-{h['id'].lower()}"
-                        if len(base) < 3:
-                            base = f"greenscreen-{h['id'].lower()}"
-                        uniq = base
-                        if uniq in reserved_slugs:
-                            uniq = f"{base[:64]}-{h['id'][:4].lower()}"
-                        reserved_slugs.add(uniq)
-                        tasks.append((h, cat, uniq, tags))
-        # Re-seed seen_yt with only committed items
-        seen_yt = {it.get("ytId") for it in manifest if it.get("ytId")}
+            seen_cand = set(seen_yt)
+            for h, cat, tags in cached:
+                if h["id"] not in seen_cand:
+                    seen_cand.add(h["id"])
+                    base = slugify(h["title"]) or f"greenscreen-{h['id'].lower()}"
+                    if len(base) < 3:
+                        base = f"greenscreen-{h['id'].lower()}"
+                    uniq = base
+                    if uniq in reserved_slugs:
+                        uniq = f"{base[:64]}-{h['id'][:4].lower()}"
+                    reserved_slugs.add(uniq)
+                    tasks.append((h, cat, uniq, tags))
+        else:
+            print(f"Scaling mode: harvesting up to {args.target} verified green screens across {len(SCALE_SEEDS)} seeds...", flush=True)
+            def find_seed(seed):
+                q, cat, cnt = seed
+                return [(h, cat, [cat.replace("gs-", "").replace("-", " ")]) for h in yt_search(q, cnt)]
+
+            raw_candidates = []
+            with ThreadPoolExecutor(max_workers=4) as ex:
+                for i, arr in enumerate(ex.map(find_seed, SCALE_SEEDS), 1):
+                    raw_candidates.extend(arr)
+                    if i % 10 == 0 or i == len(SCALE_SEEDS):
+                        print(f"  [search] {i}/{len(SCALE_SEEDS)} seeds done ({len(raw_candidates)} raw hits)", flush=True)
+
+            CANDIDATES_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            CANDIDATES_CACHE.write_text(json.dumps(raw_candidates))
+
+            reserved_slugs = set(seen_slugs)
+            seen_cand = set(seen_yt)
+            for h, cat, tags in raw_candidates:
+                if h["id"] not in seen_cand:
+                    seen_cand.add(h["id"])
+                    base = slugify(h["title"]) or f"greenscreen-{h['id'].lower()}"
+                    if len(base) < 3:
+                        base = f"greenscreen-{h['id'].lower()}"
+                    uniq = base
+                    if uniq in reserved_slugs:
+                        uniq = f"{base[:64]}-{h['id'][:4].lower()}"
+                    reserved_slugs.add(uniq)
+                    tasks.append((h, cat, uniq, tags))
 
     print(f"Queued {len(tasks)} candidate videos for download + pixel chroma-key verification + R2 upload...", flush=True)
     added = 0
+    tried = 0
     rejected_not_gs = 0
     errors = 0
+    last_err = ""
 
     try:
-        chunk_size = 80
-        for start in range(0, len(tasks), chunk_size):
-            if args.batch == "scale" and len(manifest) >= args.target:
-                break
-            chunk = tasks[start : start + chunk_size]
-            with ThreadPoolExecutor(max_workers=args.workers) as ex:
+        chunk_size = 24
+        with ThreadPoolExecutor(max_workers=args.workers) as ex:
+            for start in range(0, len(tasks), chunk_size):
+                if args.batch == "scale" and len(manifest) >= args.target:
+                    break
+                chunk = tasks[start : start + chunk_size]
                 futs = {ex.submit(process_one_video, h, cat, slug, tags, workdir): (h, slug) for h, cat, slug, tags in chunk}
                 for fut in as_completed(futs):
+                    tried += 1
                     res = fut.result()
                     if not res:
                         errors += 1
-                        continue
-                    if res[0] == "not_gs":
+                    elif res[0] == "not_gs":
                         rejected_not_gs += 1
-                        continue
-                    if res[0] == "err":
+                    elif res[0] == "err":
                         errors += 1
-                        continue
-                    entry = res[1]
-                    slug = entry["file"].replace(".mp4", "")
-                    if slug in seen_slugs or entry["sha256"] in seen_sha or entry["ytId"] in seen_yt:
-                        continue
-                    manifest.append(entry)
-                    seen_slugs.add(slug)
-                    seen_sha.add(entry["sha256"])
-                    seen_yt.add(entry["ytId"])
-                    added += 1
-                    print(
-                        f"  + [{len(manifest)}] {entry['category']}/{entry['file']} ({entry['kb']} KB, {entry['dur']}s, chroma={entry['chroma']}, green={int(entry['greenRatio']*100)}%)",
-                        flush=True,
-                    )
-                    if added % 25 == 0:
-                        save_manifest(manifest)
-                        print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json", flush=True)
+                        last_err = res[2]
+                    else:
+                        entry = res[1]
+                        slug = entry["file"].replace(".mp4", "")
+                        if slug not in seen_slugs and entry["sha256"] not in seen_sha and entry["ytId"] not in seen_yt:
+                            manifest.append(entry)
+                            seen_slugs.add(slug)
+                            seen_sha.add(entry["sha256"])
+                            seen_yt.add(entry["ytId"])
+                            added += 1
+                            print(
+                                f"  + [{len(manifest)}] {entry['category']}/{entry['file']} ({entry['kb']} KB, {entry['dur']}s, chroma={entry['chroma']}, green={int(entry['greenRatio']*100)}%)",
+                                flush=True,
+                            )
+                            if added % 10 == 0:
+                                save_manifest(manifest)
+                                print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json", flush=True)
+                    if tried % 10 == 0:
+                        err_note = f" | last_err={last_err[:60]}" if last_err else ""
+                        print(
+                            f"  [progress] tried={tried}/{len(tasks)} added=+{added} total={len(manifest)} not_gs={rejected_not_gs} err={errors}{err_note}",
+                            flush=True,
+                        )
                     if args.batch == "scale" and len(manifest) >= args.target:
                         break
     finally:
