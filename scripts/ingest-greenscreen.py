@@ -19,7 +19,7 @@ Usage:
   python3 scripts/ingest-greenscreen.py --batch scale --target 1200 # resumable bulk scale to 1,200+
 """
 
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.parse, urllib.request
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from statistics import median
@@ -152,34 +152,66 @@ LAUNCH_SPECS = [
     ("hitmarker cod green screen", "gs-gaming-anime", "cod-hitmarker-overlay", ["hitmarker", "cod", "mlg", "gaming", "overlay"]),
 ]
 
-# Bulk scale seeds for reaching 1,000+ verified green screens cleanly
+# Bulk scale seeds for reaching 1,200+ verified green screens cleanly across wide & deep niches
 SCALE_SEEDS = [
-    ("viral meme green screen short", "gs-global-memes", 45),
-    ("funny meme green screen template", "gs-global-memes", 45),
-    ("tiktok trending green screen meme", "gs-global-memes", 45),
-    ("cat meme green screen", "gs-global-memes", 40),
-    ("dog meme green screen", "gs-global-memes", 35),
-    ("reaction meme green screen", "gs-global-memes", 45),
-    ("dancing meme green screen", "gs-global-memes", 40),
-    ("funny cartoon green screen", "gs-global-memes", 40),
-    ("indian meme green screen template", "gs-indian-memes", 50),
-    ("bollywood comedy green screen meme", "gs-indian-memes", 50),
-    ("hindi funny meme green screen", "gs-indian-memes", 50),
-    ("hera pheri green screen meme", "gs-indian-memes", 35),
-    ("tmkoc jethalal green screen meme", "gs-indian-memes", 35),
-    ("puneet superstar green screen", "gs-indian-memes", 30),
-    ("rajpal yadav green screen meme", "gs-indian-memes", 30),
-    ("video editing overlay green screen", "gs-overlays-vfx", 45),
-    ("fire explosion vfx green screen", "gs-overlays-vfx", 45),
-    ("transition effect green screen", "gs-overlays-vfx", 45),
-    ("subscribe like bell green screen", "gs-subscribe-social", 40),
-    ("instagram reels overlay green screen", "gs-subscribe-social", 40),
-    ("emoji icon animation green screen", "gs-overlays-vfx", 40),
-    ("smoke lightning magic vfx green screen", "gs-overlays-vfx", 40),
-    ("anime effect aura green screen", "gs-gaming-anime", 45),
-    ("gaming meme green screen", "gs-gaming-anime", 45),
-    ("minecraft roblox green screen", "gs-gaming-anime", 40),
-    ("gta meme green screen", "gs-gaming-anime", 35),
+    # Global Memes & Reactions
+    ("viral meme green screen short", "gs-global-memes", 55),
+    ("funny meme green screen template", "gs-global-memes", 55),
+    ("tiktok trending green screen meme", "gs-global-memes", 55),
+    ("cat meme green screen", "gs-global-memes", 55),
+    ("dog meme green screen", "gs-global-memes", 45),
+    ("reaction meme green screen", "gs-global-memes", 55),
+    ("dancing meme green screen", "gs-global-memes", 55),
+    ("funny cartoon green screen", "gs-global-memes", 50),
+    ("celebrity reaction green screen meme", "gs-global-memes", 50),
+    ("movie scene green screen meme", "gs-global-memes", 50),
+    ("spongebob green screen meme", "gs-global-memes", 45),
+    ("shrek meme green screen", "gs-global-memes", 40),
+    ("breaking bad green screen meme", "gs-global-memes", 40),
+    ("animal funny green screen", "gs-global-memes", 45),
+    ("football soccer celebration green screen", "gs-global-memes", 40),
+    ("skeleton skull green screen meme", "gs-global-memes", 40),
+    # Indian Memes & Bollywood
+    ("indian meme green screen template", "gs-indian-memes", 60),
+    ("bollywood comedy green screen meme", "gs-indian-memes", 60),
+    ("hindi funny meme green screen", "gs-indian-memes", 60),
+    ("hera pheri green screen meme", "gs-indian-memes", 45),
+    ("tmkoc jethalal green screen meme", "gs-indian-memes", 45),
+    ("puneet superstar green screen", "gs-indian-memes", 40),
+    ("rajpal yadav green screen meme", "gs-indian-memes", 40),
+    ("akshay kumar green screen meme", "gs-indian-memes", 40),
+    ("cid meme green screen", "gs-indian-memes", 35),
+    ("panchayat mirzapur green screen meme", "gs-indian-memes", 35),
+    ("indian reels green screen meme", "gs-indian-memes", 50),
+    ("south indian comedy green screen meme", "gs-indian-memes", 40),
+    # Creator Overlays, VFX & Motion Graphics
+    ("video editing overlay green screen", "gs-overlays-vfx", 55),
+    ("fire explosion vfx green screen", "gs-overlays-vfx", 55),
+    ("transition effect green screen", "gs-overlays-vfx", 55),
+    ("emoji icon animation green screen", "gs-overlays-vfx", 55),
+    ("smoke lightning magic vfx green screen", "gs-overlays-vfx", 55),
+    ("money cash dollar green screen", "gs-overlays-vfx", 45),
+    ("confetti sparkle glitter green screen", "gs-overlays-vfx", 45),
+    ("glitch static vhs green screen", "gs-overlays-vfx", 45),
+    ("countdown timer clock green screen", "gs-overlays-vfx", 40),
+    ("arrow circle highlight green screen", "gs-overlays-vfx", 45),
+    ("weather rain snow clouds green screen", "gs-overlays-vfx", 45),
+    ("blood gun bullet action vfx green screen", "gs-overlays-vfx", 45),
+    ("comic text pop animation green screen", "gs-overlays-vfx", 45),
+    ("lower third title animation green screen", "gs-overlays-vfx", 45),
+    # Subscribe & Social CTAs
+    ("subscribe like bell green screen", "gs-subscribe-social", 55),
+    ("instagram reels follow like green screen", "gs-subscribe-social", 55),
+    ("youtube notification button green screen", "gs-subscribe-social", 45),
+    ("social media icon animation green screen", "gs-subscribe-social", 45),
+    # Gaming & Anime
+    ("anime effect aura green screen", "gs-gaming-anime", 55),
+    ("gaming meme green screen", "gs-gaming-anime", 55),
+    ("minecraft roblox green screen", "gs-gaming-anime", 50),
+    ("gta meme green screen", "gs-gaming-anime", 45),
+    ("dragon ball naruto jujutsu green screen", "gs-gaming-anime", 50),
+    ("mario sonic among us green screen", "gs-gaming-anime", 45),
+    ("fortnite valorant cod green screen", "gs-gaming-anime", 45),
 ]
 
 CATEGORY_LABELS = {
@@ -205,9 +237,17 @@ def get_cf_token():
 
 CF_TOKEN = get_cf_token()
 
+def refresh_cf_token():
+    global CF_TOKEN
+    try:
+        subprocess.run(["wrangler", "whoami"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20, env={**os.environ, "NODE_OPTIONS": "--dns-result-order=ipv4first", "CI": "1"})
+    except Exception:
+        pass
+    CF_TOKEN = get_cf_token()
+
 def r2_put(key, data_bytes, content_type):
     url = f"https://api.cloudflare.com/client/v4/accounts/{CF_ACCOUNT_ID}/r2/buckets/{R2_BUCKET}/objects/{urllib.parse.quote(key, safe='/')}"
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             req = urllib.request.Request(
                 url,
@@ -218,8 +258,15 @@ def r2_put(key, data_bytes, content_type):
             with urllib.request.urlopen(req, timeout=45) as r:
                 if r.status in (200, 201):
                     return True
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                refresh_cf_token()
+                continue
+            if attempt == 3:
+                raise e
+            time.sleep(1.5 * (attempt + 1))
         except Exception as e:
-            if attempt == 2:
+            if attempt == 3:
                 raise e
             time.sleep(1.5 * (attempt + 1))
     return False
@@ -285,8 +332,8 @@ def yt_search(query, count=5):
         dur = d.get("duration")
         title = d.get("title") or ""
         tl = title.lower()
-        # Reject tutorials, compilations, 1-hour loops
-        if any(bad in tl for bad in ("how to", "tutorial", "compilation", "1 hour", "10 hour", "kaise banaye", "kaise kare")):
+        # Reject tutorials, compilations, multi-packs, 1-hour loops
+        if any(bad in tl for bad in ("how to", "tutorial", "compilation", "1 hour", "10 hour", "kaise banaye", "kaise kare", "top 10", "top 20", "50 green", "100 green", "whatsapp status", "full movie", "episode", "pack download")):
             continue
         if dur is not None and (dur < 1 or dur > 45):
             continue
@@ -461,54 +508,64 @@ def main():
             return [(h, cat, None, [cat.replace("gs-", "").replace("-", " ")]) for h in yt_search(q, cnt)]
 
         with ThreadPoolExecutor(max_workers=8) as ex:
+            reserved_slugs = set(seen_slugs)
             for arr in ex.map(find_seed, SCALE_SEEDS):
-                for item in arr:
-                    h = item[0]
+                for h, cat, _, tags in arr:
                     if h["id"] not in seen_yt:
                         seen_yt.add(h["id"])
-                        tasks.append(item)
+                        base = slugify(h["title"]) or f"greenscreen-{h['id'].lower()}"
+                        if len(base) < 3:
+                            base = f"greenscreen-{h['id'].lower()}"
+                        uniq = base
+                        if uniq in reserved_slugs:
+                            uniq = f"{base[:64]}-{h['id'][:4].lower()}"
+                        reserved_slugs.add(uniq)
+                        tasks.append((h, cat, uniq, tags))
         # Re-seed seen_yt with only committed items
         seen_yt = {it.get("ytId") for it in manifest if it.get("ytId")}
 
-    print(f"Queued {len(tasks)} candidate videos for download + pixel chroma-key verification + R2 upload...")
+    print(f"Queued {len(tasks)} candidate videos for download + pixel chroma-key verification + R2 upload...", flush=True)
     added = 0
     rejected_not_gs = 0
     errors = 0
 
     try:
-        with ThreadPoolExecutor(max_workers=args.workers) as ex:
-            futs = {}
-            for h, cat, slug, tags in tasks:
-                if args.batch == "scale" and len(manifest) >= args.target:
-                    break
-                futs[ex.submit(process_one_video, h, cat, slug, tags, workdir)] = (h, slug)
-
-            for fut in as_completed(futs):
-                res = fut.result()
-                if not res:
-                    errors += 1
-                    continue
-                if res[0] == "not_gs":
-                    rejected_not_gs += 1
-                    continue
-                if res[0] == "err":
-                    errors += 1
-                    continue
-                entry = res[1]
-                slug = entry["file"].replace(".mp4", "")
-                if slug in seen_slugs or entry["sha256"] in seen_sha or entry["ytId"] in seen_yt:
-                    continue
-                manifest.append(entry)
-                seen_slugs.add(slug)
-                seen_sha.add(entry["sha256"])
-                seen_yt.add(entry["ytId"])
-                added += 1
-                print(f"  + [{len(manifest)}] {entry['category']}/{entry['file']} ({entry['kb']} KB, {entry['dur']}s, chroma={entry['chroma']}, green={int(entry['greenRatio']*100)}%)")
-                if added % 15 == 0:
-                    save_manifest(manifest)
-                    print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json")
-                if args.batch == "scale" and len(manifest) >= args.target:
-                    break
+        chunk_size = 80
+        for start in range(0, len(tasks), chunk_size):
+            if args.batch == "scale" and len(manifest) >= args.target:
+                break
+            chunk = tasks[start : start + chunk_size]
+            with ThreadPoolExecutor(max_workers=args.workers) as ex:
+                futs = {ex.submit(process_one_video, h, cat, slug, tags, workdir): (h, slug) for h, cat, slug, tags in chunk}
+                for fut in as_completed(futs):
+                    res = fut.result()
+                    if not res:
+                        errors += 1
+                        continue
+                    if res[0] == "not_gs":
+                        rejected_not_gs += 1
+                        continue
+                    if res[0] == "err":
+                        errors += 1
+                        continue
+                    entry = res[1]
+                    slug = entry["file"].replace(".mp4", "")
+                    if slug in seen_slugs or entry["sha256"] in seen_sha or entry["ytId"] in seen_yt:
+                        continue
+                    manifest.append(entry)
+                    seen_slugs.add(slug)
+                    seen_sha.add(entry["sha256"])
+                    seen_yt.add(entry["ytId"])
+                    added += 1
+                    print(
+                        f"  + [{len(manifest)}] {entry['category']}/{entry['file']} ({entry['kb']} KB, {entry['dur']}s, chroma={entry['chroma']}, green={int(entry['greenRatio']*100)}%)",
+                        flush=True,
+                    )
+                    if added % 25 == 0:
+                        save_manifest(manifest)
+                        print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json", flush=True)
+                    if args.batch == "scale" and len(manifest) >= args.target:
+                        break
     finally:
         save_manifest(manifest)
         shutil.rmtree(workdir, ignore_errors=True)
