@@ -30,9 +30,9 @@ const MANIFEST_PATH = path.join(PUBLIC_DIR, "manifest.json");
 const PACK_DEFAULTS = {
   "indian-videos": { pack: "Indian Meme Videos", dir: "video/indian-memes", license: "Meme Template", defaultCat: "indian-meme-videos" },
   "indian-sfx": { pack: "Indian SFX", dir: "audio/indian-sfx", license: "Indian Meme SFX", defaultCat: "indian-trending-sfx" },
-  remotion: { pack: "Trending Reels/YT", dir: "audio/remotion", license: "Creator SFX", defaultCat: "reels-trending" },
+  remotion: { pack: "Trending Reels/YT", dir: "audio/remotion", license: "Royalty-Free", defaultCat: "trending-reels-yt" },
   wyzowl: { pack: "Studio CC0 Kit", dir: "audio/wyzowl", license: "CC0 1.0", defaultCat: "whooshes" },
-  memes: { pack: "Global Memes", dir: "audio/memes", license: "Meme SFX", defaultCat: "global-memes" },
+  memes: { pack: "YouTube Memes", dir: "audio/memes", license: "Community Meme", defaultCat: "youtube-memes" },
 };
 
 const args = process.argv.slice(2);

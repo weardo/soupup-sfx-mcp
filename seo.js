@@ -21,10 +21,10 @@ const PACK_META = {
       "Essential whooshes, vine booms, record scratches, risers, and bass drops in loudness-normalized WAV format for Premiere, CapCut, DaVinci, and Remotion.",
   },
   wyzowl: {
-    title: "Studio CC0 Public Domain Sound Effects Kit (320 Free WAVs)",
+    title: "Studio CC0 Public Domain Sound Effects Kit (Free Commercial WAVs)",
     shortTitle: "Studio CC0 Kit",
     description:
-      "320 commercial-safe CC0 1.0 Public Domain sound effects (whooshes, pops, clicks, UI, risers, impacts) in crisp normalized WAV format. Free for commercial projects.",
+      "Commercial-safe CC0 1.0 Public Domain sound effects (whooshes, pops, clicks, UI, risers, impacts) in crisp normalized WAV format. Free for commercial projects.",
   },
   memes: {
     title: "Global Meme Sound Effects (Free MP3 Download)",
@@ -189,6 +189,7 @@ export function renderAssetPage(item, manifest, dlCount, origin) {
         duration: item.dur ? `PT${item.dur.toFixed(2)}S` : undefined,
         thumbnailUrl: isVideo ? ogImage : undefined,
         isAccessibleForFree: true,
+        keywords: Array.isArray(item.tags) && item.tags.length ? item.tags.join(", ") : undefined,
         license: item.cc0 ? "https://creativecommons.org/publicdomain/zero/1.0/" : undefined,
         url: canonical,
       },
@@ -233,6 +234,7 @@ export function renderAssetPage(item, manifest, dlCount, origin) {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${esc(pageTitle)}</title>
   <meta name="description" content="${esc(pageDesc)}" />
+  ${Array.isArray(item.tags) && item.tags.length ? `<meta name="keywords" content="${esc(item.tags.join(", "))}" />` : ""}
   <link rel="canonical" href="${esc(canonical)}" />
   <meta property="og:type" content="${isVideo ? "video.other" : "website"}" />
   <meta property="og:title" content="${esc(pageTitle)}" />
@@ -458,7 +460,12 @@ export function renderLlmsTxt(manifest, origin) {
   const videoCount = manifest.filter((x) => x.type === "video").length;
   const cc0Count = manifest.filter((x) => x.cc0).length;
   const packCounts = {};
-  for (const it of manifest) packCounts[it.packId] = (packCounts[it.packId] || 0) + 1;
+  const catSet = new Set();
+  for (const it of manifest) {
+    packCounts[it.packId] = (packCounts[it.packId] || 0) + 1;
+    if (it.category) catSet.add(it.category);
+  }
+  const sitemapTotal = 1 + Object.keys(packCounts).length + catSet.size + manifest.length;
 
   return `# soupup.ai SFX & Indian Meme Videos Library
 
@@ -471,7 +478,7 @@ export function renderLlmsTxt(manifest, origin) {
 - REST Search API: ${origin}/api/search?q=whoosh&type=all&cc0=0&limit=20
 - Live Download Counts: ${origin}/api/downloads
 - Full Catalog JSON: ${origin}/manifest.json
-- XML Sitemap (${manifest.length + 38} canonical pages): ${origin}/sitemap.xml
+- XML Sitemap (${sitemapTotal} canonical pages): ${origin}/sitemap.xml
 
 ## Packs (${manifest.length} total assets)
 ${Object.entries(packCounts)

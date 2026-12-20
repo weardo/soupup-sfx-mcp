@@ -538,7 +538,7 @@
       <p>Instant audition, inline MP4 previews, 1-click WAV/MP3/MP4 downloads, and custom ZIP packs. Zero ads, zero paywalls, zero sign-ups — built as a free public tool for creators and editors.</p>
     </div>
     <div class="hero-stats">
-      <span><strong id="statTotal">583</strong> assets</span>
+      <span><strong id="statTotal">685</strong> assets</span>
       <span><strong id="statVids">117</strong> meme videos</span>
       <span><strong id="statCC0">320</strong> CC0 public domain</span>
       <a href="/stats" style="color:inherit;text-decoration:none;" title="View live public download &amp; AI agent stats"><span><strong id="statDownloads">—</strong> downloads</span></a>
@@ -569,7 +569,7 @@
     </div>
 
     <div class="toolbar-row">
-      <button class="pack-btn active" data-pack="ALL">All (583)</button>
+      <button class="pack-btn active" data-pack="ALL">All (685)</button>
       <button class="pack-btn" data-pack="indian-sfx">Indian SFX (83)</button>
       <button class="pack-btn" data-pack="indian-videos">Indian Meme Videos (117)</button>
       <button class="pack-btn" data-pack="remotion">Trending Reels/YT (32)</button>
@@ -943,14 +943,31 @@ function updateCategories() {
   currentCat = "ALL";
 }
 
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function normSearch(s) {
+  return String(s || "").toLowerCase().replace(/[-_./\\]+/g, " ").replace(/[^a-z0-9\s]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function encodeSlugPath(slug) {
+  return String(slug || "").split("/").map(encodeURIComponent).join("/");
+}
+
 function render() {
-  const q = searchEl.value.trim().toLowerCase();
+  const rawQ = searchEl.value.trim();
+  const q = normSearch(rawQ);
+  const qTokens = q ? q.split(" ").filter(Boolean) : [];
   filtered = allItems.filter(it => {
     if (currentPack === "FAVS" && !favs.has(it.id)) return false;
     if (currentPack !== "ALL" && currentPack !== "FAVS" && it.packId !== currentPack) return false;
     if (cc0Only && !it.cc0) return false;
     if (currentCat !== "ALL" && it.category !== currentCat) return false;
-    if (q && !(it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q) || it.file.toLowerCase().includes(q))) return false;
+    if (qTokens.length) {
+      const hay = it._hay || (it._hay = normSearch(`${it.name} ${(it.tags || []).join(" ")} ${it.category} ${it.file} ${it.pack}`));
+      for (let i = 0; i < qTokens.length; i++) {
+        if (!hay.includes(qTokens[i])) return false;
+      }
+    }
     return true;
   });
 
@@ -1021,16 +1038,16 @@ function render() {
       <div class="card-top">
         <button class="play-btn" title="Play / Stop">▶</button>
         <div class="title-wrap">
-          <div class="card-title" title="${it.name}">${it.name}</div>
+          <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
           <div class="card-sub">
-            <span>${it.ext}</span>
+            <span>${escHtml(it.ext)}</span>
             ${durTxt ? `<span class="sep">·</span><span>${durTxt}</span>` : ""}
             <span class="sep">·</span><span>${sizeTxt}</span>
             <span class="sep">·</span><span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">↓${formatCount(dlNum)}</span>
           </div>
         </div>
         <div class="top-icons">
-          <a class="icon-btn" href="/asset/${encodeURI(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
+          <a class="icon-btn" href="/asset/${encodeSlugPath(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
           <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
           <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
         </div>
@@ -1217,13 +1234,15 @@ document.getElementById("clearSelBtn").addEventListener("click", () => {
 
 // Keyboard shortcuts
 document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && document.activeElement !== searchEl) {
+  const tag = document.activeElement?.tagName || "";
+  const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  if (e.key === "/" && !inField) {
     e.preventDefault();
     searchEl.focus();
   } else if (e.key === "Escape") {
     stopAudio();
     searchEl.blur();
-  } else if (e.code === "Space" && document.activeElement !== searchEl) {
+  } else if (e.code === "Space" && !inField && tag !== "BUTTON" && tag !== "A") {
     e.preventDefault();
     if (currentAudio && !currentAudio.paused) stopAudio();
     else if (filtered.length) playItem(filtered[0], grid.children[0]);
@@ -1291,7 +1310,7 @@ Promise.all([
     }
     if (sp.get("pack")) {
       const targetPack = sp.get("pack");
-      const btn = document.querySelector(`.pack-btn[data-pack="${targetPack}"]`);
+      const btn = Array.from(document.querySelectorAll(".pack-btn")).find(b => b.dataset.pack === targetPack);
       if (btn) {
         document.querySelectorAll(".pack-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");

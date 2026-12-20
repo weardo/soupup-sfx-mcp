@@ -14,45 +14,62 @@ const SERVER_INFO = {
   version: "1.0.0",
   title: "soupup.ai SFX & Indian Meme Videos MCP",
   description:
-    "Free, zero-auth, EBU R128 normalized SFX & Indian meme video library (583+ curated assets) for video editors and AI video-making agents (FFmpeg, Remotion, Reels, Shorts, YouTube).",
+    "Free, zero-auth, EBU R128 normalized SFX & Indian meme video library (curated studio foley, viral Reels/YT SFX, CC0 kit, and Indian meme clips) for video editors and AI video-making agents (FFmpeg, Remotion, Reels, Shorts, YouTube).",
 };
 
 const PROTOCOL_VERSION = "2025-03-26";
 
+const SEARCH_STOPWORDS = new Set([
+  "sound", "sounds", "effect", "effects", "sfx", "audio", "clip", "clips",
+  "free", "download", "mp3", "wav", "mp4", "video", "videos", "template",
+  "meme", "memes", "indian", "the", "a", "an", "for", "of", "in", "with",
+]);
+
+function normalizeSearchText(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/[-_./\\]+/g, " ")
+    .replace(/[^a-z0-9\s]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const SCENE_KEYWORDS = {
-  transition: ["whoosh", "swipe", "swish", "zip", "whip", "reverse-whoosh"],
-  punchline: ["vine-boom", "boom", "rimshot", "fah", "bruh", "abe-sale", "baigan", "chalo"],
-  hook: ["cinematic", "boom-hit", "bass-808", "riser", "vine-boom", "impact-heavy"],
-  tension: ["riser", "rumble", "inception", "dundun", "shocked", "cid", "gadbad"],
-  fail: ["fail", "error", "bruh", "sad", "nope", "oof", "cricket", "fah"],
-  celebration: ["celebration", "applause", "confetti", "yay", "yippee", "success", "ding"],
-  indian_comedy: ["cid", "abe-sale", "baigan", "chalo", "aayein", "puneet", "lekin", "maza", "sheru", "ek-second"],
-  indian_reaction_video: ["indian-meme-videos"],
-  glitch: ["glitch", "corrupt", "digital", "loading-lag", "triggered", "record-scratch"],
-  money: ["money", "coin", "register", "cash"],
-  notification: ["notification", "ding", "snapchat", "phone", "pop", "message"],
-  bass_drop: ["808", "sub-drop", "boom-drop", "vine-boom", "cinematic-slam"],
-  typing: ["keyboard", "typing", "click", "mouse", "writing"],
-  camera: ["shutter", "snap", "flash"],
+  transition: ["whoosh", "swipe", "swish", "zip", "whip", "reverse whoosh", "cinematic"],
+  punchline: ["vine boom", "boom", "rimshot", "bonk", "fah", "bruh", "abe sale", "baigan", "chalo", "record scratch"],
+  hook: ["cinematic", "boom hit", "bass 808", "riser", "vine boom", "impact heavy", "deep impact"],
+  tension: ["riser", "rumble", "inception", "dundun", "shocked", "cid", "gadbad", "heartbeat", "suspense", "ticking", "kbc"],
+  fail: ["fail", "error", "bruh", "sad", "trombone", "nope", "oof", "cricket", "fah", "bonk"],
+  celebration: ["celebration", "applause", "cheer", "crowd", "confetti", "yay", "yippee", "success", "ding"],
+  indian_comedy: ["cid", "hera pheri", "baburao", "paresh rawal", "jethalal", "tmkoc", "panchayat", "welcome", "kbc", "abe sale", "baigan", "chalo", "aayein", "puneet", "lekin", "maza", "sheru", "ek second"],
+  indian_reaction_video: ["indian meme videos"],
+  impact_action: ["punch", "slap", "glass break", "shatter", "bottle", "crash", "explosion", "bonk", "impact", "thud", "sword", "gunshot"],
+  glitch: ["glitch", "corrupt", "digital", "loading lag", "triggered", "record scratch", "static", "censor beep"],
+  money: ["money", "coin", "register", "cash", "cha ching"],
+  notification: ["notification", "ding", "discord", "snapchat", "phone", "pop", "message", "bell"],
+  bass_drop: ["808", "sub drop", "boom drop", "vine boom", "cinematic slam", "deep impact"],
+  typing: ["keyboard", "typing", "click", "mouse", "writing", "typewriter"],
+  camera: ["shutter", "camera", "snap", "flash"],
+  water_nature: ["underwater", "water", "splash", "bubble", "thunder", "rain", "wind", "fire"],
 };
 
 const TOOLS = [
   {
     name: "list_categories",
     description:
-      "List all available SFX & video packs (Indian SFX, Indian Meme Videos, Remotion Reels/YT, Studio CC0 Kit, Global Memes) and categories with exact counts and license details.",
+      "List all available SFX & video packs (Indian SFX, Indian Meme Videos, Trending Reels/YT, Studio CC0 Kit, YouTube Memes) and categories with exact counts and license details.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "search_sfx",
     description:
-      "Search 583 curated, EBU R128 loudness-normalized SFX (WAV/MP3) and Indian meme video templates (MP4) for video editing. Returns direct CDN URLs, durations, and license metadata.",
+      "Search curated, EBU R128 loudness-normalized SFX (WAV/MP3) and Indian meme video templates (MP4) for video editing. Matches names, filenames, categories, and semantic tags (actors, shows, moods). Returns direct CDN URLs, durations, and license metadata.",
     inputSchema: {
       type: "object",
       properties: {
         query: {
           type: "string",
-          description: "Keywords to match against name, filename, or category (e.g. 'vine boom', 'whoosh', '808', 'cid', 'puneet', 'shutter', 'glitch').",
+          description: "Keywords to match against name, tags, filename, or category (e.g. 'vine boom', 'glass break', 'bonk', 'punch', 'record scratch', 'underwater', 'jethalal', 'paresh rawal', 'hera pheri', 'whoosh', 'camera shutter').",
         },
         type: {
           type: "string",
@@ -165,6 +182,7 @@ function enrichItem(it, origin) {
     size_kb: it.kb,
     license: it.license,
     cc0: it.cc0,
+    ...(Array.isArray(it.tags) && it.tags.length ? { tags: it.tags } : {}),
     stream_url: `${origin}${encodedPath}?v=2`,
     download_url: `${origin}${encodedPath}?dl=1&v=2`,
   };
@@ -191,10 +209,14 @@ async function getCatalog(env, origin) {
     const key = assetKey(it);
     const slug = assetSlug(it);
     const enriched = enrichItem(it, origin);
-    const nameLower = (it.name || "").toLowerCase();
+    const nameLower = normalizeSearchText(it.name || "");
     const catLower = (it.category || "").toLowerCase();
-    const hay = `${nameLower} ${(it.file || "").toLowerCase()} ${catLower} ${(it.pack || "").toLowerCase()}`;
-    const entry = { raw: it, key, slug, enriched, nameLower, catLower, hay };
+    const catNorm = normalizeSearchText(catLower);
+    const tagsNorm = Array.isArray(it.tags) ? normalizeSearchText(it.tags.join(" ")) : "";
+    const fileNorm = normalizeSearchText(it.file || "");
+    const packNorm = normalizeSearchText(it.pack || "");
+    const hay = `${nameLower} ${tagsNorm} ${fileNorm} ${catNorm} ${packNorm}`;
+    const entry = { raw: it, key, slug, enriched, nameLower, catLower, catNorm, tagsNorm, hay };
 
     byId.set(it.id, entry);
     byKey.set(key, entry);
@@ -346,8 +368,10 @@ async function handleToolCall(name, args, env, origin) {
   }
 
   if (name === "search_sfx") {
-    const q = (args?.query || "").trim().toLowerCase();
-    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const rawQ = (args?.query || "").trim();
+    const q = normalizeSearchText(rawQ);
+    const tokens = q ? q.split(" ").filter(Boolean) : [];
+    const specificTokens = tokens.filter((t) => t.length >= 2 && !SEARCH_STOPWORDS.has(t));
     const type = args?.type || "all";
     const pack = args?.pack || null;
     const category = args?.category ? args.category.toLowerCase() : null;
@@ -355,15 +379,38 @@ async function handleToolCall(name, args, env, origin) {
     const maxDur = typeof args?.max_duration_sec === "number" ? args.max_duration_sec : null;
     const limit = Math.min(50, Math.max(1, Number(args?.limit || 15)));
 
-    const matched = [];
-    for (const entry of catalog.indexed) {
+    const passesFilters = (entry, enforceCc0) => {
       const it = entry.raw;
-      if (type !== "all" && it.type !== type) continue;
-      if (pack && it.packId !== pack) continue;
-      if (category && entry.catLower !== category) continue;
-      if (cc0Only && !it.cc0) continue;
-      if (maxDur !== null && it.dur !== null && it.dur > maxDur) continue;
-      if (tokens.length) {
+      if (type !== "all" && it.type !== type) return false;
+      if (pack && it.packId !== pack) return false;
+      if (category && entry.catLower !== category) return false;
+      if (enforceCc0 && !it.cc0) return false;
+      if (maxDur !== null && it.dur !== null && it.dur > maxDur) return false;
+      return true;
+    };
+
+    const scoreEntry = (entry, tokList) => {
+      let score = 0;
+      if (q && entry.nameLower === q) score += 150;
+      else if (q && entry.nameLower.includes(q)) score += 100;
+      else if (q && entry.tagsNorm && entry.tagsNorm.includes(q)) score += 80;
+      for (let i = 0; i < tokList.length; i++) {
+        const t = tokList[i];
+        if (entry.nameLower.includes(t)) score += 20;
+        else if (entry.tagsNorm && entry.tagsNorm.includes(t)) score += 16;
+        else if (entry.catNorm.includes(t)) score += 12;
+        else if (entry.hay.includes(t)) score += 6;
+      }
+      return score;
+    };
+
+    const runSearch = (enforceCc0) => {
+      const candidates = catalog.indexed.filter((e) => passesFilters(e, enforceCc0));
+      if (!tokens.length) return candidates.map((entry) => ({ entry, score: 0 }));
+
+      // Tier 1: All query tokens match (hyphen/underscore/space normalized)
+      const strict = [];
+      for (const entry of candidates) {
         let ok = true;
         for (let i = 0; i < tokens.length; i++) {
           if (!entry.hay.includes(tokens[i])) {
@@ -371,19 +418,68 @@ async function handleToolCall(name, args, env, origin) {
             break;
           }
         }
-        if (!ok) continue;
+        if (ok) strict.push({ entry, score: scoreEntry(entry, tokens) + 50 });
       }
-      matched.push(entry);
-    }
+      if (strict.length) {
+        strict.sort((a, b) => b.score - a.score || (a.entry.raw.dur || 99) - (b.entry.raw.dur || 99));
+        return strict;
+      }
 
-    if (q && matched.length > 1) {
-      matched.sort((a, b) => (a.nameLower.includes(q) ? 0 : 1) - (b.nameLower.includes(q) ? 0 : 1));
+      // Tier 2: All non-stopword specific tokens match (e.g. "indian meme hera pheri" -> "hera" + "pheri")
+      if (specificTokens.length && specificTokens.length < tokens.length) {
+        const specStrict = [];
+        for (const entry of candidates) {
+          let ok = true;
+          for (let i = 0; i < specificTokens.length; i++) {
+            if (!entry.hay.includes(specificTokens[i])) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) specStrict.push({ entry, score: scoreEntry(entry, specificTokens) + 30 });
+        }
+        if (specStrict.length) {
+          specStrict.sort((a, b) => b.score - a.score || (a.entry.raw.dur || 99) - (b.entry.raw.dur || 99));
+          return specStrict;
+        }
+      }
+
+      // Tier 3: Multi-word agent query overlap (e.g. "whoosh cinematic", "deep impact boom", "whoosh boom pop glitch riser")
+      if (specificTokens.length >= 2) {
+        const minHits = specificTokens.length >= 4 ? 2 : 1;
+        const relaxed = [];
+        for (const entry of candidates) {
+          let hits = 0;
+          for (let i = 0; i < specificTokens.length; i++) {
+            if (specificTokens[i].length >= 3 && entry.hay.includes(specificTokens[i])) hits++;
+          }
+          if (hits >= minHits) {
+            relaxed.push({ entry, score: hits * 40 + scoreEntry(entry, specificTokens) });
+          }
+        }
+        if (relaxed.length) {
+          relaxed.sort((a, b) => b.score - a.score || (a.entry.raw.dur || 99) - (b.entry.raw.dur || 99));
+          return relaxed;
+        }
+      }
+
+      return [];
+    };
+
+    const matched = runSearch(cc0Only);
+    let note = undefined;
+    if (cc0Only && matched.length === 0 && rawQ) {
+      const nonCc0 = runSearch(false);
+      if (nonCc0.length > 0) {
+        note = `0 CC0 1.0 matches for '${rawQ}', but ${nonCc0.length} Royalty-Free/Meme match(es) exist if you retry with cc0_only: false.`;
+      }
     }
 
     return {
       total_matches: matched.length,
       returned: Math.min(limit, matched.length),
-      items: matched.slice(0, limit).map((e) => e.enriched),
+      ...(note ? { note } : {}),
+      items: matched.slice(0, limit).map((m) => m.entry.enriched),
     };
   }
 
@@ -399,8 +495,8 @@ async function handleToolCall(name, args, env, origin) {
       if (cc0Only && !entry.raw.cc0) continue;
       let score = 0;
       for (let i = 0; i < kws.length; i++) {
-        const kw = kws[i];
-        if (entry.hay.includes(kw)) score += entry.catLower.includes(kw) ? 3 : 2;
+        const kw = normalizeSearchText(kws[i]);
+        if (kw && entry.hay.includes(kw)) score += entry.catNorm.includes(kw) ? 3 : 2;
       }
       if (score > 0) scored.push({ entry, score });
     }
