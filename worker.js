@@ -1239,9 +1239,9 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
-    // Serve dedicated greenscreen.soupup.ai homepage
+    // Serve dedicated greenscreen.soupup.ai homepage (clean 200 without .html 307 redirect)
     if (isGsHost && url.pathname === "/" && isRead) {
-      return env.ASSETS.fetch(new Request(`${origin}/greenscreen.html`, request));
+      return env.ASSETS.fetch(new Request(`${origin}/greenscreen`, request));
     }
 
     // Serve R2 Green Screen MP4s & JPG thumbnails (/gs/videos/*.mp4, /gs/thumbs/*.jpg)
