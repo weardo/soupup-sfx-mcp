@@ -32,9 +32,18 @@ const PACK_META = {
     description:
       "Classic internet meme sound effects (bruh, vine boom, fail, anime, glitch) in loudness-normalized MP3 format for Reels, Shorts, and YouTube.",
   },
+  greenscreen: {
+    title: "Free Green Screen Memes, VFX Overlays & Templates (MP4 Download)",
+    shortTitle: "Green Screen Templates",
+    description:
+      "Pixel-verified chroma-key green screen meme templates, VFX overlays, Indian meme green screens, and subscribe buttons (MP4) with auto-detected FFmpeg chromakey commands.",
+  },
 };
 
 export function assetKey(it) {
+  if ((it.url || "").startsWith("/gs/videos/")) {
+    return "greenscreen/" + it.url.slice("/gs/videos/".length);
+  }
   return (it.url || "").replace(/^\/(audio|video)\//, "");
 }
 
@@ -205,7 +214,11 @@ export function renderAssetPage(item, manifest, dlCount, origin) {
     ],
   };
 
-  const ffmpegCmd = isVideo
+  const isGs = item.packId === "greenscreen";
+  const chromaHex = item.chroma || "0x00ff00";
+  const ffmpegCmd = isGs
+    ? `ffmpeg -i bg.mp4 -i "${item.file}" -filter_complex "[1:v]chromakey=${chromaHex}:0.22:0.08[ck];[0:v][ck]overlay=(W-w)/2:(H-h)/2:shortest=1" -c:a copy output.mp4`
+    : isVideo
     ? `curl -L "${downloadUrl}" -o "${item.file}"`
     : `ffmpeg -i input.mp4 -i "${item.file}" -filter_complex "[1:a]adelay=2000|2000[sfx];[0:a][sfx]amix=inputs=2:duration=first" -c:v copy output.mp4`;
   const remotionSnippet = isVideo
@@ -455,7 +468,37 @@ ${urls
 </urlset>`;
 }
 
-export function renderLlmsTxt(manifest, origin) {
+export function renderLlmsTxt(manifest, origin, isGsHost = false) {
+  if (isGsHost) {
+    const catCounts = {};
+    for (const it of manifest) catCounts[it.category] = (catCounts[it.category] || 0) + 1;
+    const sitemapTotal = 1 + Object.keys(catCounts).length + manifest.length;
+    return `# soupup.ai Green Screen Memes, Overlays & VFX Library
+
+> Free, zero-auth, zero-ads public library of ${manifest.length} pixel-verified chroma-key green screen MP4 clips (viral global memes, Indian meme green screens, subscribe/social CTAs, VFX overlays, gaming & anime). Every clip includes an auto-detected exact chroma-key hex color and ready-to-run FFmpeg chromakey overlay command.
+
+## Machine-Readable Endpoints (Zero Auth)
+- Remote MCP Server (Streamable HTTP JSON-RPC 2.0, POST): ${origin}/mcp
+- MCP Discovery: ${origin}/.well-known/mcp.json
+- A2A Agent Card: ${origin}/.well-known/agent-card.json
+- REST Search API: ${origin}/api/search?q=cat+vibing&limit=20
+- Full Catalog JSON: ${origin}/greenscreen-manifest.json
+- Health & Counts: ${origin}/api/health
+- XML Sitemap (${sitemapTotal} canonical pages): ${origin}/sitemap.xml
+
+## Categories (${manifest.length} green screens)
+${Object.entries(catCounts)
+  .map(([id, n]) => `- ${id} (${n}): ${origin}/category/${id}`)
+  .join("\n")}
+
+## MCP Tools at POST ${origin}/mcp
+- \`list_greenscreen_categories\`: List all green screen categories with counts.
+- \`search_greenscreen\`: Search chroma-verified green screen MP4s by query, category, or max duration. Returns direct CDN MP4 URLs, thumbnails, and exact chroma key hex.
+- \`recommend_greenscreen_for_scene\`: Curated green screen overlays for editing beats (reaction, subscribe_cta, explosion_vfx, money, indian_comedy, dance, anime_gaming, fail, transition).
+- \`get_greenscreen_details\`: Direct MP4 URL + auto-detected pixel-exact FFmpeg \`chromakey\` overlay command and Remotion snippet.
+`;
+  }
+
   const audioCount = manifest.filter((x) => x.type === "audio").length;
   const videoCount = manifest.filter((x) => x.type === "video").length;
   const cc0Count = manifest.filter((x) => x.cc0).length;
@@ -467,17 +510,18 @@ export function renderLlmsTxt(manifest, origin) {
   }
   const sitemapTotal = 1 + Object.keys(packCounts).length + catSet.size + manifest.length;
 
-  return `# soupup.ai SFX & Indian Meme Videos Library
+  return `# soupup.ai SFX, Indian Meme Videos & Green Screen Library
 
-> Free, zero-auth, zero-ads public library of ${manifest.length} loudness-normalized (EBU R128) sound effects (${audioCount} WAV/MP3) and Indian meme reaction videos (${videoCount} MP4), including ${cc0Count} CC0 1.0 Public Domain commercial-safe sounds.
+> Free, zero-auth, zero-ads public library of ${manifest.length} loudness-normalized (EBU R128) sound effects (${audioCount} WAV/MP3), Indian meme reaction videos, and chroma-verified green screen overlays (${videoCount} MP4), including ${cc0Count} CC0 1.0 Public Domain commercial-safe sounds.
 
 ## Machine-Readable Endpoints (Zero Auth)
 - Remote MCP Server (Streamable HTTP JSON-RPC 2.0, POST): ${origin}/mcp
+- Dedicated Green Screen MCP: https://greenscreen.soupup.ai/mcp
 - MCP Discovery: ${origin}/.well-known/mcp.json
 - A2A Agent Card: ${origin}/.well-known/agent-card.json
 - REST Search API: ${origin}/api/search?q=whoosh&type=all&cc0=0&limit=20
 - Live Download Counts: ${origin}/api/downloads
-- Full Catalog JSON: ${origin}/manifest.json
+- Full Catalog JSON: ${origin}/manifest.json (SFX) · ${origin}/greenscreen-manifest.json (Green Screens)
 - XML Sitemap (${sitemapTotal} canonical pages): ${origin}/sitemap.xml
 
 ## Packs (${manifest.length} total assets)
@@ -488,15 +532,42 @@ ${Object.entries(packCounts)
 ## MCP Tools at POST ${origin}/mcp
 - \`list_categories\`: List all packs, categories, counts, and license details.
 - \`search_sfx\`: Search by query, type (\`audio\`/\`video\`/\`all\`), pack, category, \`cc0_only\`, and \`max_duration_sec\`.
+- \`search_greenscreen\`: Search chroma-verified green screen MP4s with exact chroma key hex and FFmpeg chromakey commands.
 - \`recommend_sfx_for_scene\`: Curated matches for editing beats (transition, punchline, hook, tension, fail, indian_comedy, indian_reaction_video, bass_drop, glitch, etc.).
-- \`get_asset_details\`: Direct stream/download URLs + FFmpeg and Remotion snippets.
+- \`get_asset_details\`: Direct stream/download URLs + FFmpeg (including \`chromakey\` for green screens) and Remotion snippets.
 `;
 }
 
-export function renderAgentCard(manifest, origin) {
+export function renderAgentCard(manifest, origin, isGsHost = false) {
+  if (isGsHost) {
+    return {
+      name: "soupup-greenscreen-mcp",
+      description: `Free, zero-auth library of ${manifest.length} pixel-verified chroma-key green screen meme templates, VFX overlays, and subscribe buttons (MP4) with auto-detected FFmpeg chromakey commands for AI video agents.`,
+      url: `${origin}/mcp`,
+      version: "1.0.0",
+      documentationUrl: `${origin}/llms.txt`,
+      provider: { organization: "soupup.ai", url: "https://soupup.ai" },
+      capabilities: {
+        streaming: false,
+        pushNotifications: false,
+        mcp: {
+          transport: "streamable-http",
+          endpoint: `${origin}/mcp`,
+          protocolVersion: "2025-03-26",
+          auth: "none",
+        },
+      },
+      skills: [
+        { id: "list_greenscreen_categories", name: "List Green Screen Categories", description: "Browse all green screen categories (Global Memes, Indian Memes, VFX Overlays, Subscribe/Social, Gaming/Anime)." },
+        { id: "search_greenscreen", name: "Search Green Screen MP4s", description: "Search chroma-verified green screen clips with direct MP4 URLs and detected chroma hex." },
+        { id: "recommend_greenscreen_for_scene", name: "Recommend Green Screen for Scene", description: "Get curated green screen overlays for editing beats." },
+        { id: "get_greenscreen_details", name: "Get Green Screen Details & FFmpeg Chromakey", description: "Fetch direct download URLs plus pixel-exact FFmpeg chromakey overlay and Remotion snippets." },
+      ],
+    };
+  }
   return {
     name: "soupup-sfx-mcp",
-    description: `Free, zero-auth library of ${manifest.length} loudness-normalized SFX and Indian meme video templates for AI video editing agents (FFmpeg, Remotion, Reels, Shorts, YouTube).`,
+    description: `Free, zero-auth library of ${manifest.length} loudness-normalized SFX, Indian meme video templates, and chroma-verified green screen overlays for AI video editing agents (FFmpeg, Remotion, Reels, Shorts, YouTube).`,
     url: `${origin}/mcp`,
     version: "1.0.0",
     documentationUrl: `${origin}/llms.txt`,
@@ -515,10 +586,11 @@ export function renderAgentCard(manifest, origin) {
       },
     },
     skills: [
-      { id: "list_categories", name: "List SFX & Meme Packs", description: "Browse all packs and 32 categories with counts and license info." },
+      { id: "list_categories", name: "List SFX, Meme & Green Screen Packs", description: "Browse all packs and categories with counts and license info." },
       { id: "search_sfx", name: "Search SFX & Meme Videos", description: "Search normalized audio and Indian meme MP4s with direct CDN URLs." },
+      { id: "search_greenscreen", name: "Search Green Screen Overlays", description: "Search chroma-verified green screen MP4s with exact FFmpeg chromakey commands." },
       { id: "recommend_sfx_for_scene", name: "Recommend SFX for Scene", description: "Get curated SFX/meme recommendations for editing moments." },
-      { id: "get_asset_details", name: "Get Asset Details & Code Snippets", description: "Fetch direct download URLs plus FFmpeg and Remotion snippets." },
+      { id: "get_asset_details", name: "Get Asset Details & Code Snippets", description: "Fetch direct download URLs plus FFmpeg (incl. chromakey) and Remotion snippets." },
     ],
   };
 }

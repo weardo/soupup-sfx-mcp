@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Free Green Screen Memes, VFX Overlays &amp; MCP Server | greenscreen.soupup.ai</title>
+  <meta name="description" content="Free, zero-ads, pixel-verified green screen meme templates, VFX overlays, Indian meme green screens, and subscribe buttons (MP4) with auto-detected FFmpeg chromakey commands &amp; Remote MCP for AI video agents." />
+  <link rel="canonical" href="https://greenscreen.soupup.ai/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="soupup.ai Green Screen — Free Memes, Overlays &amp; MCP Server" />
+  <meta property="og:description" content="Chroma-key verified green screen MP4s with instant browser key preview, exact FFmpeg chromakey commands, and zero-auth Remote MCP." />
+  <meta property="og:url" content="https://greenscreen.soupup.ai/" />
+  <meta property="og:image" content="https://greenscreen.soupup.ai/brand/og-soupup-1200x630.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" type="image/svg+xml" href="/brand/soupup-symbol-transparent-cyan.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function(){
+      var b=Boolean(navigator.webdriver)||/bot|crawler|spider|slurp|headlesschrome|playwright|puppeteer|curl|wget|lighthouse|pagespeed/i.test(navigator.userAgent||'');
+      var h=location.hostname||'';
+      if(b||h==='localhost'||h==='127.0.0.1')return;
+      var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=G-2DSMNQGDZB';document.head.appendChild(s);
+      window.dataLayer=window.dataLayer||[];window.gtag=function(){dataLayer.push(arguments);};
+      gtag('js',new Date());gtag('config','G-2DSMNQGDZB',{send_page_view:true});
+    })();
+    function trackEvent(name, params){ if(window.gtag) gtag('event', name, params || {}); }
+  </script>
+  <style>
+    :root {
+      --void: #070b12;
+      --surface: #0f1726;
+      --surface-2: #162136;
+      --surface-hover: #1b2942;
+      --border: #23324d;
+      --text: #e2e8f0;
+      --crisp: #f8fafc;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --green-bright: #22c55e;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --cyan: #00f0ff;
+      --cyan-soft: rgba(0, 240, 255, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(1200px 500px at 50% -120px, rgba(16, 185, 129, 0.14), transparent 70%), var(--void);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    a { color: var(--cyan); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 11, 18, 0.88);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 9px;
+      color: var(--crisp); font-weight: 800; font-size: 16px; text-decoration: none !important;
+    }
+    .brand img { width: 24px; height: 24px; }
+    .brand .tag {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px;
+      background: var(--green-soft); color: var(--green-bright); border: 1px solid rgba(34,197,94,0.35);
+    }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      font-family: inherit; font-size: 12.5px; font-weight: 600;
+      padding: 7px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      text-decoration: none !important; transition: 0.14s;
+    }
+    .btn:hover { background: var(--surface-hover); border-color: #3a5177; }
+    .btn.primary { background: var(--green); color: #041b11; border-color: var(--green); font-weight: 700; }
+    .btn.primary:hover { filter: brightness(1.08); }
+    .btn.cyan { background: var(--cyan-soft); color: var(--cyan); border-color: rgba(0,240,255,0.35); }
+    .btn.active { background: var(--green); color: #041b11; border-color: var(--green); font-weight: 700; }
+
+    .hero {
+      max-width: 1320px; margin: 0 auto; padding: 28px 22px 14px;
+    }
+    .hero h1 {
+      margin: 0; font-size: clamp(1.7rem, 3.2vw, 2.5rem); font-weight: 800;
+      letter-spacing: -0.025em; color: var(--crisp); line-height: 1.12;
+    }
+    .hero h1 span { color: var(--green-bright); }
+    .hero p {
+      margin: 10px 0 16px; color: var(--muted); font-size: 14.5px; max-width: 72ch; line-height: 1.55;
+    }
+    .hero-stats {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .stat-pill {
+      padding: 5px 11px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border);
+    }
+    .stat-pill strong { color: var(--crisp); }
+    .stat-pill.green strong { color: var(--green-bright); }
+
+    .controls {
+      max-width: 1320px; margin: 0 auto; padding: 12px 22px 6px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .search-row {
+      display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    }
+    .search-box {
+      flex: 1; min-width: 240px; position: relative;
+    }
+    .search-box input {
+      width: 100%; padding: 10px 14px 10px 36px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--crisp);
+      font-family: inherit; font-size: 14px; outline: none;
+    }
+    .search-box input:focus { border-color: var(--green); }
+    .search-box .ico {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 14px; pointer-events: none;
+    }
+    .cat-row {
+      display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+    }
+    .cat-pill {
+      font-family: inherit; font-size: 12px; font-weight: 600;
+      padding: 6px 12px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+      cursor: pointer; transition: 0.14s;
+    }
+    .cat-pill:hover { color: var(--crisp); border-color: #3a5177; }
+    .cat-pill.active { background: var(--green); color: #041b11; border-color: var(--green); font-weight: 700; }
+
+    .meta-strip {
+      max-width: 1320px; margin: 0 auto; padding: 6px 22px 0;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      font-size: 12px; color: var(--muted);
+    }
+
+    .grid {
+      max-width: 1320px; margin: 0 auto; padding: 14px 22px 80px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
+      padding: 12px; display: flex; flex-direction: column; gap: 9px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .card:hover { background: var(--surface-2); border-color: rgba(34,197,94,0.45); }
+    .card.playing { border-color: var(--green-bright); box-shadow: 0 0 0 1px var(--green-bright); }
+
+    .stage {
+      position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.07);
+      background:
+        repeating-conic-gradient(#1b2538 0% 25%, #111827 0% 50%) 50% / 18px 18px;
+    }
+    .stage img, .stage video, .stage canvas {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .stage canvas { position: absolute; inset: 0; }
+    .play-badge {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      background: rgba(7, 11, 18, 0.22); pointer-events: none; transition: opacity 0.15s;
+    }
+    .play-badge span {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: rgba(7, 11, 18, 0.82); border: 1.5px solid var(--green-bright);
+      color: var(--green-bright); display: grid; place-items: center; font-size: 15px;
+    }
+    .card.playing .play-badge { opacity: 0; }
+    .chroma-chip {
+      position: absolute; top: 7px; left: 7px;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 7px; border-radius: 6px;
+      background: rgba(7, 11, 18, 0.8); border: 1px solid rgba(255,255,255,0.12);
+      font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--text);
+      pointer-events: none;
+    }
+    .chroma-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.35); }
+    .dur-chip {
+      position: absolute; bottom: 7px; right: 7px;
+      padding: 2px 6px; border-radius: 5px;
+      background: rgba(7, 11, 18, 0.82); font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px; color: var(--crisp); pointer-events: none;
+    }
+
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .card-title {
+      font-size: 13.5px; font-weight: 700; color: var(--crisp); text-transform: capitalize;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1;
+    }
+    .card-meta {
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted);
+      display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; white-space: nowrap; overflow: hidden;
+    }
+    .card-actions {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px;
+    }
+    .act-btn {
+      font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+      padding: 5px 9px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); cursor: pointer; text-decoration: none !important;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .act-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .act-btn.dl { background: var(--crisp); color: #070b12; border-color: var(--crisp); font-weight: 700; }
+    .act-btn.dl:hover { background: var(--green-bright); border-color: var(--green-bright); color: #041b11; }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 60; background: rgba(4, 7, 13, 0.78);
+      backdrop-filter: blur(8px); display: none; place-items: center; padding: 18px;
+    }
+    .modal-bg.open { display: grid; }
+    .modal {
+      width: 100%; max-width: 600px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px; color: var(--text);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 19px; color: var(--crisp); }
+    .modal p { margin: 0 0 14px; font-size: 13.5px; color: var(--muted); }
+    .modal pre {
+      margin: 0 0 14px; padding: 13px; border-radius: 10px; background: #060911;
+      border: 1px solid var(--border); overflow-x: auto;
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #cbd5e1;
+    }
+    .toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--crisp); color: #070b12; font-weight: 700; font-size: 13px;
+      padding: 9px 16px; border-radius: 99px; opacity: 0; pointer-events: none;
+      transition: 0.2s; z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    footer {
+      max-width: 1320px; margin: 0 auto; padding: 20px 22px 44px;
+      border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="/brand/soupup-symbol-transparent-cyan.svg" alt="soupup.ai" />
+      <span>soupup.ai</span>
+      <span class="tag">GREEN SCREEN</span>
+    </a>
+    <div class="nav-actions">
+      <a class="btn" href="https://sfx.soupup.ai/">SFX &amp; Memes Library</a>
+      <a class="btn" href="/stats">Live Stats</a>
+      <button class="btn cyan" id="openMcpBtn">⚡ Connect MCP</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1>Chroma-Verified <span>Green Screen</span> Templates &amp; MCP</h1>
+    <p>
+      Free, zero-ads, pixel-verified green screen memes, VFX overlays, Indian meme templates, and subscribe buttons (MP4).
+      Every clip includes an auto-detected chroma key hex, live browser key preview, and copy-paste FFmpeg &amp; Remotion snippets.
+    </p>
+    <div class="hero-stats">
+      <span class="stat-pill green"><strong id="statTotal">—</strong> green screens</span>
+      <span class="stat-pill"><strong id="statCats">—</strong> categories</span>
+      <span class="stat-pill"><strong>0 auth</strong> · Direct MP4 CDN</span>
+      <span class="stat-pill">MCP: <strong>greenscreen.soupup.ai/mcp</strong></span>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="search-row">
+      <div class="search-box">
+        <span class="ico">🔍</span>
+        <input id="search" type="search" placeholder="Search green screens: cat vibing, confused travolta, subscribe, explosion, baburao, goku... (press /)" autocomplete="off" />
+      </div>
+      <button class="btn active" id="keyPreviewBtn" title="Live remove green screen background on playback">🟩 Live Chroma-Key Preview: ON</button>
+    </div>
+    <div class="cat-row" id="catRow">
+      <button class="cat-pill active" data-cat="ALL">All</button>
+      <button class="cat-pill" data-cat="gs-global-memes">Global Memes</button>
+      <button class="cat-pill" data-cat="gs-indian-memes">Indian Memes</button>
+      <button class="cat-pill" data-cat="gs-overlays-vfx">VFX &amp; Overlays</button>
+      <button class="cat-pill" data-cat="gs-subscribe-social">Subscribe &amp; Social</button>
+      <button class="cat-pill" data-cat="gs-gaming-anime">Gaming &amp; Anime</button>
+    </div>
+  </section>
+
+  <div class="meta-strip">
+    <span id="countLabel">Loading green screen catalog...</span>
+    <span>Click any clip to preview · Copy exact FFmpeg chromakey in 1 click</span>
+  </div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>
+    <span>100% Freeware · Zero Ads · No Login · Pixel-Verified Chroma Key MP4s</span>
+    <span>
+      <a href="https://sfx.soupup.ai/">SFX Library</a> ·
+      <a href="/sitemap.xml">Sitemap</a> ·
+      <a href="/llms.txt">llms.txt</a> ·
+      <a href="/api/health">API Health</a>
+    </span>
+  </footer>
+
+  <div class="modal-bg" id="mcpModal">
+    <div class="modal">
+      <h2>Connect Green Screen MCP Server</h2>
+      <p>Zero-auth Streamable HTTP MCP server for Claude, Cursor, Windsurf, OpenCode, FFmpeg &amp; Remotion video agents. Returns direct MP4 URLs + exact per-clip FFmpeg <code>chromakey</code> commands.</p>
+      <pre id="mcpConfigCode">{
+  "mcpServers": {
+    "soupup-greenscreen": {
+      "url": "https://greenscreen.soupup.ai/mcp"
+    }
+  }
+}</pre>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn" id="copyMcpUrlBtn">Copy URL</button>
+        <button class="btn primary" id="copyMcpJsonBtn">Copy JSON Config</button>
+        <button class="btn" id="closeMcpBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+let allItems = [];
+let currentCat = "ALL";
+let liveChromaKey = true;
+let activeCard = null;
+let activeVideo = null;
+let activeRaf = null;
+
+const grid = document.getElementById("grid");
+const searchEl = document.getElementById("search");
+const countLabel = document.getElementById("countLabel");
+const keyPreviewBtn = document.getElementById("keyPreviewBtn");
+const toastEl = document.getElementById("toast");
+
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
+}
+function escHtml(s) {
+  return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function norm(s) {
+  return String(s || "").toLowerCase().replace(/[-_./\\]+/g, " ").replace(/[^a-z0-9\s]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function formatSize(kb) {
+  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+}
+function ffmpegChromaCmd(it) {
+  const hex = it.chroma || "0x00ff00";
+  return `ffmpeg -i bg.mp4 -i "${it.file}" -filter_complex "[1:v]chromakey=${hex}:0.22:0.08[ck];[0:v][ck]overlay=(W-w)/2:(H-h)/2:shortest=1" -c:a copy output.mp4`;
+}
+function hexToRgb(hex) {
+  const h = String(hex || "0x00ff00").replace(/^0x|^#/, "");
+  const n = parseInt(h, 16);
+  if (Number.isNaN(n)) return [0, 255, 0];
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function stopActive() {
+  cancelAnimationFrame(activeRaf);
+  if (activeVideo) {
+    activeVideo.pause();
+    activeVideo.removeAttribute("src");
+    activeVideo.load();
+    activeVideo.remove();
+    activeVideo = null;
+  }
+  if (activeCard) {
+    const cvs = activeCard.querySelector("canvas");
+    if (cvs) cvs.remove();
+    const img = activeCard.querySelector(".stage-thumb");
+    if (img) img.style.display = "block";
+    activeCard.classList.remove("playing");
+    activeCard = null;
+  }
+}
+
+function playClip(it, card) {
+  const wasSame = activeCard === card;
+  stopActive();
+  if (wasSame) return;
+
+  const stage = card.querySelector(".stage");
+  const img = stage.querySelector(".stage-thumb");
+  if (img) img.style.display = "none";
+
+  const video = document.createElement("video");
+  video.src = encodeURI(it.url);
+  video.crossOrigin = "anonymous";
+  video.playsInline = true;
+  video.loop = true;
+  video.preload = "auto";
+  stage.insertBefore(video, stage.firstChild);
+
+  let canvas = null;
+  let ctx = null;
+  const [kr, kg, kb] = hexToRgb(it.chroma);
+
+  if (liveChromaKey) {
+    video.style.opacity = "0";
+    video.style.position = "absolute";
+    canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 180;
+    ctx = canvas.getContext("2d", { willReadFrequently: true });
+    stage.insertBefore(canvas, video.nextSibling);
+  }
+
+  activeCard = card;
+  activeVideo = video;
+  card.classList.add("playing");
+
+  function renderChroma() {
+    if (activeVideo !== video || !ctx) return;
+    if (video.readyState >= 2 && !video.paused) {
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = frame.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        // Clean fast green chroma removal matching detected key color
+        if (g > 85 && g > r + 28 && g > b + 28) {
+          const dist = Math.abs(r - kr) + Math.abs(g - kg) + Math.abs(b - kb);
+          if (dist < 165) {
+            d[i + 3] = 0;
+          } else if (dist < 220) {
+            d[i + 3] = Math.round(((dist - 165) / 55) * 255);
+          }
+        }
+      }
+      ctx.putImageData(frame, 0, 0);
+    }
+    activeRaf = requestAnimationFrame(renderChroma);
+  }
+
+  video.onplay = () => {
+    trackEvent("gs_play", { asset_id: it.id, category: it.category });
+    if (ctx) activeRaf = requestAnimationFrame(renderChroma);
+  };
+  video.play().catch(() => {});
+}
+
+function render() {
+  const rawQ = searchEl.value.trim();
+  const q = norm(rawQ);
+  const toks = q ? q.split(" ").filter(Boolean) : [];
+  const filtered = allItems.filter((it) => {
+    if (currentCat !== "ALL" && it.category !== currentCat) return false;
+    if (toks.length) {
+      const hay = it._hay || (it._hay = norm(`${it.name} ${(it.tags || []).join(" ")} ${it.category} ${it.file}`));
+      for (let i = 0; i < toks.length; i++) if (!hay.includes(toks[i])) return false;
+    }
+    return true;
+  });
+
+  countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} chroma-verified green screens`;
+  grid.innerHTML = "";
+  if (!filtered.length) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "grid-column:1/-1;padding:30px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;text-align:center;";
+    empty.innerHTML = rawQ.length >= 2
+      ? `<div style="font-size:15px;font-weight:700;color:var(--crisp);">No green screens matched "${escHtml(rawQ)}" yet</div>
+         <p style="color:var(--muted);font-size:13px;margin:8px 0 14px;">Request it and we'll add it to the library.</p>
+         <button id="reqBtn" class="btn primary">+ Request "${escHtml(rawQ)}"</button>`
+      : `<div style="font-size:15px;font-weight:700;color:var(--crisp);">No green screens in this filter yet</div>`;
+    grid.appendChild(empty);
+    const rb = empty.querySelector("#reqBtn");
+    if (rb) {
+      rb.addEventListener("click", async () => {
+        rb.disabled = true; rb.textContent = "Requested ✓";
+        await fetch("/api/request", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query: `greenscreen: ${rawQ}` }),
+        }).catch(() => {});
+        showToast(`Saved green screen request for "${rawQ}"`);
+      });
+    }
+    return;
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const it of filtered) {
+    const card = document.createElement("article");
+    card.className = "card";
+    const cssHex = "#" + String(it.chroma || "0x00ff00").replace(/^0x|^#/, "");
+    const slug = (it.file || "").replace(/\.[^.]+$/, "");
+    card.innerHTML = `
+      <div class="stage" title="Click to preview${liveChromaKey ? " (Live Chroma Key ON)" : ""}">
+        <img class="stage-thumb" src="${encodeURI(it.thumb)}" alt="${escHtml(it.name)}" loading="lazy" decoding="async" />
+        <div class="play-badge"><span>▶</span></div>
+        <div class="chroma-chip"><span class="chroma-dot" style="background:${cssHex}"></span>${escHtml(it.chroma || "0x00ff00")}</div>
+        <div class="dur-chip">${it.dur ? it.dur.toFixed(1) + "s" : "MP4"}</div>
+      </div>
+      <div class="card-head">
+        <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
+        <a href="/asset/greenscreen/${encodeURIComponent(slug)}" title="Open shareable page" style="font-size:13px;color:var(--muted);">↗</a>
+      </div>
+      <div class="card-meta">
+        <span>${escHtml(it.res || "720p")}</span>
+        <span>·</span>
+        <span>${formatSize(it.kb)}</span>
+        <span>·</span>
+        <span>${it.hasAudio ? "🔊 Audio" : "🔇 Mute"}</span>
+        <span>·</span>
+        <span>${escHtml((it.category || "").replace(/^gs-/, ""))}</span>
+      </div>
+      <div class="card-actions">
+        <button class="act-btn copy-ff" title="Copy ready-to-run FFmpeg chromakey command">📋 FFmpeg</button>
+        <a class="act-btn dl" href="${encodeURI(it.url)}?dl=1" download="${escHtml(it.file)}">↓ MP4</a>
+      </div>
+    `;
+    card.querySelector(".stage").addEventListener("click", () => playClip(it, card));
+    card.querySelector(".copy-ff").addEventListener("click", () => {
+      navigator.clipboard.writeText(ffmpegChromaCmd(it));
+      showToast(`Copied FFmpeg chromakey for ${it.name}`);
+      trackEvent("gs_copy_ffmpeg", { asset_id: it.id });
+    });
+    card.querySelector(".dl").addEventListener("click", () => {
+      trackEvent("gs_download", { asset_id: it.id, category: it.category });
+    });
+    frag.appendChild(card);
+  }
+  grid.appendChild(frag);
+}
+
+keyPreviewBtn.addEventListener("click", () => {
+  liveChromaKey = !liveChromaKey;
+  keyPreviewBtn.classList.toggle("active", liveChromaKey);
+  keyPreviewBtn.textContent = liveChromaKey ? "🟩 Live Chroma-Key Preview: ON" : "⬜ Live Chroma-Key Preview: OFF";
+  stopActive();
+});
+
+document.querySelectorAll(".cat-pill").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".cat-pill").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    currentCat = btn.dataset.cat;
+    render();
+  });
+});
+
+searchEl.addEventListener("input", render);
+document.addEventListener("keydown", (e) => {
+  const tag = document.activeElement?.tagName || "";
+  if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); searchEl.focus(); }
+  else if (e.key === "Escape") { stopActive(); searchEl.blur(); }
+});
+
+const mcpModal = document.getElementById("mcpModal");
+document.getElementById("openMcpBtn").addEventListener("click", () => { mcpModal.classList.add("open"); trackEvent("gs_mcp_modal"); });
+document.getElementById("closeMcpBtn").addEventListener("click", () => mcpModal.classList.remove("open"));
+mcpModal.addEventListener("click", (e) => { if (e.target === mcpModal) mcpModal.classList.remove("open"); });
+document.getElementById("copyMcpUrlBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText("https://greenscreen.soupup.ai/mcp");
+  showToast("Copied https://greenscreen.soupup.ai/mcp");
+});
+document.getElementById("copyMcpJsonBtn").addEventListener("click", () => {
+  navigator.clipboard.writeText(document.getElementById("mcpConfigCode").textContent);
+  showToast("Copied Green Screen MCP JSON!");
+});
+
+fetch("/greenscreen-manifest.json")
+  .then((r) => r.json())
+  .then((data) => {
+    allItems = Array.isArray(data) ? data : [];
+    document.getElementById("statTotal").textContent = allItems.length.toLocaleString();
+    const cats = new Set(allItems.map((x) => x.category));
+    document.getElementById("statCats").textContent = cats.size;
+    document.querySelectorAll(".cat-pill").forEach((btn) => {
+      const c = btn.dataset.cat;
+      const n = c === "ALL" ? allItems.length : allItems.filter((x) => x.category === c).length;
+      btn.textContent = `${btn.textContent.replace(/\s*\(\d+\)$/, "")} (${n})`;
+    });
+    const sp = new URLSearchParams(location.search);
+    if (sp.get("cat")) {
+      const btn = Array.from(document.querySelectorAll(".cat-pill")).find((b) => b.dataset.cat === sp.get("cat"));
+      if (btn) btn.click();
+    }
+    if (sp.get("q")) searchEl.value = sp.get("q");
+    render();
+  });
+</script>
+</body>
+</html>

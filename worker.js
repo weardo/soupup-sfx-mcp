@@ -78,8 +78,8 @@ const TOOLS = [
         },
         pack: {
           type: "string",
-          enum: ["indian-sfx", "indian-videos", "remotion", "wyzowl", "memes"],
-          description: "Optional pack filter.",
+          enum: ["indian-sfx", "indian-videos", "remotion", "wyzowl", "memes", "greenscreen"],
+          description: "Optional pack filter (use 'greenscreen' for chroma-key green screen MP4 templates).",
         },
         category: {
           type: "string",
@@ -131,17 +131,114 @@ const TOOLS = [
     },
   },
   {
+    name: "search_greenscreen",
+    description:
+      "Search chroma-key verified green screen MP4 memes, VFX overlays, Indian meme green screens, subscribe buttons, and gaming/anime overlays. Returns direct MP4 URLs, thumbnails, auto-detected chroma hex color, and ready-to-run FFmpeg chromakey overlay commands.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: {
+          type: "string",
+          description: "Keywords to match (e.g. 'cat vibing', 'confused travolta', 'subscribe', 'explosion', 'money', 'baburao', 'goku', 'confetti').",
+        },
+        category: {
+          type: "string",
+          enum: ["gs-global-memes", "gs-indian-memes", "gs-overlays-vfx", "gs-subscribe-social", "gs-gaming-anime"],
+          description: "Optional green screen category filter.",
+        },
+        max_duration_sec: {
+          type: "number",
+          description: "Optional maximum duration in seconds.",
+        },
+        limit: {
+          type: "integer",
+          description: "Max results to return (1-50, default 15).",
+          minimum: 1,
+          maximum: 50,
+        },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: "get_asset_details",
     description:
-      "Get full metadata, direct CDN URL, download URL, and ready-to-use FFmpeg & Remotion code snippets for a specific SFX or meme video ID.",
+      "Get full metadata, direct CDN URL, download URL, and ready-to-use FFmpeg (including chromakey overlay for green screens) & Remotion code snippets for a specific SFX, meme video, or green screen ID.",
     inputSchema: {
       type: "object",
       required: ["id"],
       properties: {
         id: {
           type: "string",
-          description: "Asset ID from search_sfx (e.g. 'remotion/vine-boom.wav', 'wyzowl/whooshes/whoosh-fast-hard.wav', 'indian-videos/chalo.mp4').",
+          description: "Asset ID from search_sfx or search_greenscreen (e.g. 'remotion/vine-boom.wav', 'greenscreen/cat-vibing.mp4', 'indian-videos/chalo.mp4').",
         },
+      },
+      additionalProperties: false,
+    },
+  },
+];
+
+const GS_SERVER_INFO = {
+  name: "soupup-greenscreen-mcp",
+  version: "1.0.0",
+  title: "soupup.ai Green Screen Memes, Overlays & VFX MCP",
+  description:
+    "Free, zero-auth, pixel-verified chroma-key green screen MP4 library (viral global memes, Indian meme green screens, subscribe/social CTAs, VFX overlays, gaming & anime) with auto-detected chroma hex and ready-to-run FFmpeg chromakey commands.",
+};
+
+const GS_SCENE_KEYWORDS = {
+  reaction: ["travolta", "eye roll", "crying", "shocked", "mr bean", "kermit", "the rock", "khaby", "rajpal", "baburao"],
+  dance: ["vibing", "dancing", "pedro", "toothless", "snoop", "shrek", "skeleton", "frog", "fortnite", "uncle"],
+  subscribe_cta: ["subscribe", "bell", "follow", "like", "share", "comment", "thumbs up"],
+  explosion_vfx: ["explosion", "nuke", "fire", "lightning", "smoke", "cracked", "glitch", "tnt"],
+  money: ["money", "cash", "paisa", "7 crore", "coin", "mrbeast"],
+  indian_comedy: ["hera pheri", "baburao", "akshay", "rajpal", "puneet", "hindustani", "jethalal", "cid", "panchayat", "welcome", "mirzapur", "kbc"],
+  fail: ["wasted", "moye", "crying", "coffin", "falling", "wrong", "cross", "ejected", "bonk"],
+  celebration: ["confetti", "cheers", "siuuu", "mission passed", "checkmark", "sparkles", "hearts"],
+  anime_gaming: ["goku", "naruto", "gojo", "jojo", "minecraft", "among us", "mario", "sonic", "roblox", "hitmarker"],
+};
+
+const GS_TOOLS = [
+  {
+    name: "list_greenscreen_categories",
+    description: "List all green screen categories (Global Memes, Indian Memes, VFX & Overlays, Subscribe & Social, Gaming & Anime) with exact counts and scene moments.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  },
+  {
+    name: "search_greenscreen",
+    description: "Search pixel-verified chroma-key green screen MP4 clips. Returns direct MP4 URLs, thumbnails, auto-detected exact chroma hex color, and ready-to-run FFmpeg chromakey commands.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Keywords to match (e.g. 'cat vibing', 'subscribe', 'explosion', 'money', 'baburao', 'confused travolta', 'goku')." },
+        category: { type: "string", enum: ["gs-global-memes", "gs-indian-memes", "gs-overlays-vfx", "gs-subscribe-social", "gs-gaming-anime"] },
+        max_duration_sec: { type: "number" },
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "recommend_greenscreen_for_scene",
+    description: "Get curated green screen overlays for a specific editing beat (reaction, dance, subscribe_cta, explosion_vfx, money, indian_comedy, fail, celebration, anime_gaming).",
+    inputSchema: {
+      type: "object",
+      required: ["moment"],
+      properties: {
+        moment: { type: "string", enum: Object.keys(GS_SCENE_KEYWORDS) },
+        limit: { type: "integer", minimum: 1, maximum: 25 },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "get_greenscreen_details",
+    description: "Get direct MP4 URL, thumbnail, auto-detected chroma key hex, ready-to-run FFmpeg chromakey composite command, and Remotion snippet for a specific green screen clip.",
+    inputSchema: {
+      type: "object",
+      required: ["id"],
+      properties: {
+        id: { type: "string", description: "Green screen ID from search_greenscreen (e.g. 'greenscreen/cat-vibing.mp4')." },
       },
       additionalProperties: false,
     },
@@ -159,9 +256,11 @@ function isDirectoryProbe(clientStr, uaStr = "", toolName = "") {
   return DIRECTORY_PROBE_RE.test(clientStr || "") || DIRECTORY_PROBE_RE.test(uaStr || "");
 }
 
-// Pre-computed isolate-level catalog index (keeps hot MCP/search CPU < 1-2ms)
+// Pre-computed isolate-level catalog index (keeps hot MCP/search CPU < 1-2ms; auto-refreshes R2 green screens every 5m)
 let cachedCatalog = null;
 let cachedCatalogOrigin = null;
+let cachedCatalogTs = 0;
+const CATALOG_TTL_MS = 5 * 60 * 1000;
 
 // In-memory metrics cache (10-minute TTL) to minimize D1 row reads inside warm isolates
 let memMetricsCache = { ts: 0, data: null };
@@ -170,6 +269,8 @@ const METRICS_TTL_MS = 10 * 60 * 1000;
 
 function enrichItem(it, origin) {
   const encodedPath = encodeURI(it.url);
+  const isGs = it.packId === "greenscreen";
+  const chroma = it.chroma || "0x00ff00";
   return {
     id: it.id,
     name: it.name,
@@ -183,16 +284,56 @@ function enrichItem(it, origin) {
     license: it.license,
     cc0: it.cc0,
     ...(Array.isArray(it.tags) && it.tags.length ? { tags: it.tags } : {}),
-    stream_url: `${origin}${encodedPath}?v=2`,
-    download_url: `${origin}${encodedPath}?dl=1&v=2`,
+    ...(it.thumb ? { thumb_url: `${origin}${encodeURI(it.thumb)}` } : {}),
+    ...(isGs
+      ? {
+          resolution: it.res || "720p",
+          chroma_hex: chroma,
+          has_audio: Boolean(it.hasAudio),
+          ffmpeg_chromakey: `ffmpeg -i bg.mp4 -i "${it.file}" -filter_complex "[1:v]chromakey=${chroma}:0.22:0.08[ck];[0:v][ck]overlay=(W-w)/2:(H-h)/2:shortest=1" -c:a copy output.mp4`,
+        }
+      : {}),
+    stream_url: `${origin}${encodedPath}${isGs ? "" : "?v=2"}`,
+    download_url: `${origin}${encodedPath}?dl=1${isGs ? "" : "&v=2"}`,
   };
 }
 
+async function loadGreenScreenRaw(env, origin) {
+  if (env.GS_BUCKET) {
+    try {
+      const obj = await env.GS_BUCKET.get("manifest.json");
+      if (obj) {
+        const parsed = await obj.json();
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // fall back to static asset if R2 manifest missing
+    }
+  }
+  try {
+    const resp = await env.ASSETS.fetch(new Request(`${origin}/greenscreen-manifest.json`));
+    if (resp.ok) {
+      const parsed = await resp.json();
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
 async function getCatalog(env, origin) {
-  if (cachedCatalog && cachedCatalogOrigin === origin) return cachedCatalog;
-  const resp = await env.ASSETS.fetch(new Request(`${origin}/manifest.json`));
-  if (!resp.ok) throw new Error("Failed to load manifest.json");
-  const raw = await resp.json();
+  const now = Date.now();
+  if (cachedCatalog && cachedCatalogOrigin === origin && now - cachedCatalogTs < CATALOG_TTL_MS) {
+    return cachedCatalog;
+  }
+  const [sfxResp, gsRaw] = await Promise.all([
+    env.ASSETS.fetch(new Request(`${origin}/manifest.json`)),
+    loadGreenScreenRaw(env, origin),
+  ]);
+  if (!sfxResp.ok) throw new Error("Failed to load manifest.json");
+  const sfxRaw = await sfxResp.json();
+  const raw = [...sfxRaw, ...gsRaw];
 
   const byId = new Map();
   const bySlug = new Map();
@@ -201,6 +342,7 @@ async function getCatalog(env, origin) {
   const byCategory = new Map();
   const packs = {};
   const categories = {};
+  const gsCategories = {};
   let audioCount = 0;
   let videoCount = 0;
   let cc0Count = 0;
@@ -240,6 +382,9 @@ async function getCatalog(env, origin) {
     }
     packs[it.packId].count++;
     categories[it.category] = (categories[it.category] || 0) + 1;
+    if (it.packId === "greenscreen") {
+      gsCategories[it.category] = (gsCategories[it.category] || 0) + 1;
+    }
     if (it.type === "audio") audioCount++;
     else if (it.type === "video") videoCount++;
     if (it.cc0) cc0Count++;
@@ -247,10 +392,13 @@ async function getCatalog(env, origin) {
     return entry;
   });
 
+  const gsIndexed = indexed.filter((e) => e.raw.packId === "greenscreen");
+
   const categoriesResult = {
     total_assets: raw.length,
     audio_count: audioCount,
     video_count: videoCount,
+    greenscreen_count: gsRaw.length,
     cc0_count: cc0Count,
     packs: Object.values(packs),
     categories: Object.entries(categories)
@@ -259,18 +407,32 @@ async function getCatalog(env, origin) {
     scene_moments: Object.keys(SCENE_KEYWORDS),
   };
 
+  const gsCategoriesResult = {
+    total_greenscreens: gsRaw.length,
+    categories: Object.entries(gsCategories)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([category, count]) => ({ category, count })),
+    scene_moments: Object.keys(GS_SCENE_KEYWORDS),
+  };
+
   cachedCatalog = {
     raw,
+    sfxRaw,
+    gsRaw,
     indexed,
+    gsIndexed,
     byId,
     bySlug,
     byKey,
     byPack,
     byCategory,
     categoriesResult,
-    manifestEnrichedJson: null, // lazily cached on first resources/read
+    gsCategoriesResult,
+    manifestEnrichedJson: null,
+    gsManifestEnrichedJson: null,
   };
   cachedCatalogOrigin = origin;
+  cachedCatalogTs = now;
   return cachedCatalog;
 }
 
@@ -365,6 +527,48 @@ async function handleToolCall(name, args, env, origin) {
 
   if (name === "list_categories") {
     return catalog.categoriesResult;
+  }
+
+  if (name === "list_greenscreen_categories") {
+    return catalog.gsCategoriesResult;
+  }
+
+  if (name === "search_greenscreen") {
+    return handleToolCall(
+      "search_sfx",
+      {
+        query: args?.query || "",
+        type: "video",
+        pack: "greenscreen",
+        category: args?.category || undefined,
+        max_duration_sec: args?.max_duration_sec,
+        limit: args?.limit || 15,
+      },
+      env,
+      origin
+    );
+  }
+
+  if (name === "recommend_greenscreen_for_scene") {
+    const moment = args?.moment;
+    const kws = GS_SCENE_KEYWORDS[moment];
+    if (!kws) throw new Error(`Unknown moment '${moment}'. Valid: ${Object.keys(GS_SCENE_KEYWORDS).join(", ")}`);
+    const limit = Math.min(25, Math.max(1, Number(args?.limit || 10)));
+    const scored = [];
+    for (const entry of catalog.gsIndexed) {
+      let score = 0;
+      for (let i = 0; i < kws.length; i++) {
+        const kw = normalizeSearchText(kws[i]);
+        if (kw && entry.hay.includes(kw)) score += entry.catNorm.includes(kw) ? 3 : 2;
+      }
+      if (score > 0) scored.push({ entry, score });
+    }
+    scored.sort((a, b) => b.score - a.score || (a.entry.raw.dur || 99) - (b.entry.raw.dur || 99));
+    return {
+      moment,
+      total_matches: scored.length,
+      items: scored.slice(0, limit).map((s) => s.entry.enriched),
+    };
   }
 
   if (name === "search_sfx") {
@@ -509,18 +713,26 @@ async function handleToolCall(name, args, env, origin) {
     };
   }
 
-  if (name === "get_asset_details") {
+  if (name === "get_asset_details" || name === "get_greenscreen_details") {
     const id = args?.id;
     const entry = catalog.byId.get(id) || catalog.byKey.get(id) || catalog.bySlug.get(id);
     if (!entry) throw new Error(`Asset not found: '${id}'`);
     const item = entry.enriched;
     const found = entry.raw;
+    const isGs = found.packId === "greenscreen";
+    const chroma = found.chroma || "0x00ff00";
     const snippets =
       item.type === "audio"
         ? {
             curl: `curl -L "${item.download_url}" -o "${found.file}"`,
             remotion: `<Audio src="${item.stream_url}" volume={0.85} />`,
             ffmpeg_overlay_at_2s: `ffmpeg -i input.mp4 -i "${found.file}" -filter_complex "[1:a]adelay=2000|2000[sfx];[0:a][sfx]amix=inputs=2:duration=first" -c:v copy output.mp4`,
+          }
+        : isGs
+        ? {
+            curl: `curl -L "${item.download_url}" -o "${found.file}"`,
+            ffmpeg_chromakey_overlay: `ffmpeg -i bg.mp4 -i "${found.file}" -filter_complex "[1:v]chromakey=${chroma}:0.22:0.08[ck];[0:v][ck]overlay=(W-w)/2:(H-h)/2:shortest=1" -c:a copy output.mp4`,
+            remotion: `<OffthreadVideo src="${item.stream_url}" />`,
           }
         : {
             curl: `curl -L "${item.download_url}" -o "${found.file}"`,
@@ -799,7 +1011,7 @@ async function buildStatsData(env) {
   return result;
 }
 
-async function handleMcpPost(request, env, ctx, origin) {
+async function handleMcpPost(request, env, ctx, origin, isGsHost = false) {
   let body;
   try {
     body = await request.json();
@@ -810,6 +1022,8 @@ async function handleMcpPost(request, env, ctx, origin) {
   const { id = null, method, params = {} } = body || {};
   const ua = (request.headers.get("User-Agent") || "").slice(0, 120);
   const country = request.cf?.country || "XX";
+  const serverInfo = isGsHost ? GS_SERVER_INFO : SERVER_INFO;
+  const toolsList = isGsHost ? GS_TOOLS : TOOLS;
 
   if (method && method.startsWith("notifications/")) {
     return new Response(null, { status: 202, headers: corsHeaders() });
@@ -836,9 +1050,10 @@ async function handleMcpPost(request, env, ctx, origin) {
         tools: { listChanged: false },
         resources: { subscribe: false, listChanged: false },
       },
-      serverInfo: SERVER_INFO,
-      instructions:
-        "Use list_categories, search_sfx, recommend_sfx_for_scene, and get_asset_details to discover EBU R128 loudness-normalized SFX (WAV/MP3) and Indian meme video templates (MP4). All stream_url and download_url links are direct, public, zero-auth HTTPS URLs ready for FFmpeg, Remotion, or video editing pipelines.",
+      serverInfo,
+      instructions: isGsHost
+        ? "Use list_greenscreen_categories, search_greenscreen, recommend_greenscreen_for_scene, and get_greenscreen_details to discover pixel-verified chroma-key green screen MP4s (viral global memes, Indian memes, VFX overlays, subscribe buttons, gaming/anime). Every result includes direct MP4 URLs, auto-detected chroma_hex, and ready-to-run FFmpeg chromakey overlay commands."
+        : "Use list_categories, search_sfx, search_greenscreen, recommend_sfx_for_scene, and get_asset_details to discover EBU R128 loudness-normalized SFX (WAV/MP3), Indian meme videos, and chroma-verified green screen MP4 overlays. All stream_url and download_url links are direct, public, zero-auth HTTPS URLs ready for FFmpeg, Remotion, or video editing pipelines.",
     });
   }
 
@@ -849,8 +1064,8 @@ async function handleMcpPost(request, env, ctx, origin) {
   if (method === "tools/list") {
     const isProbe = isDirectoryProbe("", ua);
     // Log tools/list strictly to Workers Analytics Engine (0.05ms, zero D1 write load)
-    writeAnalytics(env, "mcp_list", isProbe ? "directory_probe" : "real_agent", "tools/list", ua, country, "", "/mcp");
-    return jsonRpcResult(id, { tools: TOOLS });
+    writeAnalytics(env, "mcp_list", isProbe ? "directory_probe" : "real_agent", "tools/list", ua, country, isGsHost ? "greenscreen" : "sfx", "/mcp");
+    return jsonRpcResult(id, { tools: toolsList });
   }
 
   if (method === "tools/call") {
@@ -871,8 +1086,8 @@ async function handleMcpPost(request, env, ctx, origin) {
     if (!isProbe) bumpSummaryCounter(env, ctx, "real_agent_tool_calls", 1);
     try {
       const data = await handleToolCall(toolName, a, env, origin);
-      if (!isProbe && toolName === "search_sfx" && a?.query && Number(data?.total_matches || 0) === 0) {
-        logEvent(env, ctx, "zero_search", "mcp", String(a.query), request, null, "real_agent");
+      if (!isProbe && (toolName === "search_sfx" || toolName === "search_greenscreen") && a?.query && Number(data?.total_matches || 0) === 0) {
+        logEvent(env, ctx, "zero_search", isGsHost || toolName === "search_greenscreen" ? "mcp_gs" : "mcp", String(a.query), request, null, "real_agent");
       }
       // Compact JSON serialization (saves 2-4ms CPU on large tool responses)
       return jsonRpcResult(id, {
@@ -889,16 +1104,30 @@ async function handleMcpPost(request, env, ctx, origin) {
 
   if (method === "resources/list") {
     const catalog = await getCatalog(env, origin);
-    return jsonRpcResult(id, {
-      resources: [
-        {
-          uri: "soupup-sfx://manifest",
-          name: `Full Curated SFX & Meme Video Catalog (${catalog.raw.length} items)`,
-          mimeType: "application/json",
-          description: `Complete JSON catalog of all ${catalog.categoriesResult.audio_count} SFX and ${catalog.categoriesResult.video_count} Indian meme videos hosted on sfx.soupup.ai.`,
-        },
-      ],
-    });
+    const resources = isGsHost
+      ? [
+          {
+            uri: "soupup-greenscreen://manifest",
+            name: `Full Chroma-Verified Green Screen Catalog (${catalog.gsRaw.length} MP4 clips)`,
+            mimeType: "application/json",
+            description: `Complete JSON catalog of all ${catalog.gsRaw.length} chroma-key green screen overlays & memes hosted on greenscreen.soupup.ai.`,
+          },
+        ]
+      : [
+          {
+            uri: "soupup-sfx://manifest",
+            name: `Full Curated SFX, Meme Video & Green Screen Catalog (${catalog.raw.length} items)`,
+            mimeType: "application/json",
+            description: `Complete JSON catalog of all ${catalog.categoriesResult.audio_count} SFX, Indian meme videos, and ${catalog.gsRaw.length} green screens hosted on sfx.soupup.ai.`,
+          },
+          {
+            uri: "soupup-greenscreen://manifest",
+            name: `Green Screen Overlays & Memes Catalog (${catalog.gsRaw.length} MP4 clips)`,
+            mimeType: "application/json",
+            description: `Chroma-verified green screen MP4s with detected chroma hex colors.`,
+          },
+        ];
+    return jsonRpcResult(id, { resources });
   }
 
   if (method === "resources/read") {
@@ -908,13 +1137,16 @@ async function handleMcpPost(request, env, ctx, origin) {
         catalog.manifestEnrichedJson = JSON.stringify(catalog.indexed.map((e) => e.enriched));
       }
       return jsonRpcResult(id, {
-        contents: [
-          {
-            uri: params.uri,
-            mimeType: "application/json",
-            text: catalog.manifestEnrichedJson,
-          },
-        ],
+        contents: [{ uri: params.uri, mimeType: "application/json", text: catalog.manifestEnrichedJson }],
+      });
+    }
+    if (params.uri === "soupup-greenscreen://manifest") {
+      const catalog = await getCatalog(env, origin);
+      if (!catalog.gsManifestEnrichedJson) {
+        catalog.gsManifestEnrichedJson = JSON.stringify(catalog.gsIndexed.map((e) => e.enriched));
+      }
+      return jsonRpcResult(id, {
+        contents: [{ uri: params.uri, mimeType: "application/json", text: catalog.gsManifestEnrichedJson }],
       });
     }
     return jsonRpcError(id, -32602, `Unknown resource URI: ${params.uri}`);
@@ -923,40 +1155,145 @@ async function handleMcpPost(request, env, ctx, origin) {
   return jsonRpcError(id, -32601, `Method not found: ${method}`);
 }
 
+async function serveR2GreenScreen(request, env, ctx, url) {
+  if (!env.GS_BUCKET) return new Response("Green screen storage not bound", { status: 503 });
+  const key = decodeURIComponent(url.pathname.slice("/gs/".length));
+  if (!key || key.includes("..")) return new Response("Invalid path", { status: 400 });
+
+  const isHead = request.method === "HEAD";
+  const rangeHeader = request.headers.get("Range");
+  const isDownload = url.searchParams.get("dl") === "1";
+
+  // Serve full non-Range GET/HEAD through Cloudflare Edge Cache (0 R2 reads on cache hits!)
+  if (!rangeHeader && !isDownload) {
+    const cache = caches.default;
+    const cacheKey = new Request(`${url.origin}${url.pathname}`, { method: "GET" });
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      return isHead ? new Response(null, { status: hit.status, headers: hit.headers }) : hit;
+    }
+    const obj = await env.GS_BUCKET.get(key);
+    if (!obj) return new Response("Not found", { status: 404 });
+    const ct = key.endsWith(".mp4") ? "video/mp4" : key.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream";
+    const headers = new Headers({
+      "Content-Type": obj.httpMetadata?.contentType || ct,
+      "Content-Length": String(obj.size),
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=31536000, immutable",
+      "Access-Control-Allow-Origin": "*",
+      ETag: obj.httpEtag,
+    });
+    const resp = new Response(obj.body, { status: 200, headers });
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+    return isHead ? new Response(null, { status: 200, headers }) : resp;
+  }
+
+  // Range request (for instant HTML5 <video> scrubbing) or forced download (?dl=1)
+  const opts = rangeHeader ? { range: request.headers } : undefined;
+  const obj = isHead ? await env.GS_BUCKET.head(key) : await env.GS_BUCKET.get(key, opts);
+  if (!obj) return new Response("Not found", { status: 404 });
+
+  const ct = key.endsWith(".mp4") ? "video/mp4" : key.endsWith(".jpg") ? "image/jpeg" : "application/octet-stream";
+  const headers = new Headers({
+    "Content-Type": obj.httpMetadata?.contentType || ct,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Access-Control-Allow-Origin": "*",
+    ETag: obj.httpEtag,
+  });
+
+  let status = 200;
+  if (rangeHeader && obj.range && typeof obj.range.offset === "number") {
+    const start = obj.range.offset;
+    const length = obj.range.length ?? obj.size - start;
+    const end = Math.min(obj.size - 1, start + length - 1);
+    headers.set("Content-Range", `bytes ${start}-${end}/${obj.size}`);
+    headers.set("Content-Length", String(end - start + 1));
+    status = 206;
+  } else {
+    headers.set("Content-Length", String(obj.size));
+  }
+
+  if (isDownload && !isHead) {
+    const rawName = key.split("/").pop() || "greenscreen.mp4";
+    const safeName = rawName.replace(/["\\\r\n]/g, "_");
+    headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
+    const ua = request.headers.get("User-Agent") || "";
+    const trafficClass = isDirectoryProbe("", ua) ? "directory_probe" : "real_download";
+    const dlKey = key.startsWith("videos/") ? `greenscreen/${key.slice("videos/".length)}` : key;
+    logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
+    bumpDownloadCounter(env, ctx, dlKey);
+  }
+
+  return new Response(isHead ? null : obj.body, { status, headers });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const origin = url.origin;
     const isRead = request.method === "GET" || request.method === "HEAD";
+    const isGsHost = url.hostname === "greenscreen.soupup.ai" || url.hostname.startsWith("greenscreen.");
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders() });
+    }
+
+    // Serve dedicated greenscreen.soupup.ai homepage
+    if (isGsHost && url.pathname === "/" && isRead) {
+      return env.ASSETS.fetch(new Request(`${origin}/greenscreen.html`, request));
+    }
+
+    // Serve R2 Green Screen MP4s & JPG thumbnails (/gs/videos/*.mp4, /gs/thumbs/*.jpg)
+    if (url.pathname.startsWith("/gs/") && isRead) {
+      return serveR2GreenScreen(request, env, ctx, url);
+    }
+
+    // Live R2-backed green screen catalog JSON (edge-cached 5m; scales to 1,000+ without Worker redeploy!)
+    if (url.pathname === "/greenscreen-manifest.json" && isRead) {
+      return withEdgeCache(request, ctx, 300, async () => {
+        const gsRaw = await loadGreenScreenRaw(env, origin);
+        return new Response(JSON.stringify(gsRaw), {
+          status: 200,
+          headers: corsHeaders({
+            "Content-Type": "application/json",
+            "Cache-Control": "public, max-age=120, s-maxage=300",
+          }),
+        });
+      });
     }
 
     // Zero-D1 fast health endpoint (< 1ms CPU) for monitors & external connectors
     if (url.pathname === "/api/health" && isRead) {
       const catalog = await getCatalog(env, origin);
       const cats = catalog.categoriesResult;
-      return new Response(
-        request.method === "HEAD"
-          ? null
-          : JSON.stringify({
-              ok: true,
-              service: SERVER_INFO.name,
-              protocol: PROTOCOL_VERSION,
-              mcp: `${origin}/mcp`,
-              total_assets: cats.total_assets,
-              audio_count: cats.audio_count,
-              video_count: cats.video_count,
-              cc0_count: cats.cc0_count,
-              categories_count: cats.categories.length,
-              packs: cats.packs.map((p) => ({ id: p.packId, count: p.count, cc0: p.cc0 })),
-            }),
-        {
-          status: 200,
-          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=60" }),
-        }
-      );
+      const body = isGsHost
+        ? {
+            ok: true,
+            service: GS_SERVER_INFO.name,
+            protocol: PROTOCOL_VERSION,
+            mcp: `${origin}/mcp`,
+            total_greenscreens: catalog.gsRaw.length,
+            categories: catalog.gsCategoriesResult.categories,
+          }
+        : {
+            ok: true,
+            service: SERVER_INFO.name,
+            protocol: PROTOCOL_VERSION,
+            mcp: `${origin}/mcp`,
+            greenscreen_mcp: "https://greenscreen.soupup.ai/mcp",
+            total_assets: cats.total_assets,
+            audio_count: cats.audio_count,
+            video_count: cats.video_count,
+            greenscreen_count: cats.greenscreen_count,
+            cc0_count: cats.cc0_count,
+            categories_count: cats.categories.length,
+            packs: cats.packs.map((p) => ({ id: p.packId, count: p.count, cc0: p.cc0 })),
+          };
+      return new Response(request.method === "HEAD" ? null : JSON.stringify(body), {
+        status: 200,
+        headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=60" }),
+      });
     }
 
     // Usage stats JSON endpoint (edge-cached 10m to minimize D1 row reads)
@@ -1013,7 +1350,8 @@ export default {
     if (url.pathname === "/sitemap.xml" && isRead) {
       return withEdgeCache(request, ctx, 21600, async () => {
         const catalog = await getCatalog(env, origin);
-        return new Response(renderSitemapXml(catalog.raw, origin), {
+        const list = isGsHost ? catalog.gsRaw : catalog.raw;
+        return new Response(renderSitemapXml(list, origin), {
           status: 200,
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
@@ -1026,11 +1364,35 @@ export default {
     if (url.pathname === "/llms.txt" && isRead) {
       return withEdgeCache(request, ctx, 21600, async () => {
         const catalog = await getCatalog(env, origin);
-        return new Response(renderLlmsTxt(catalog.raw, origin), {
+        const list = isGsHost ? catalog.gsRaw : catalog.raw;
+        return new Response(renderLlmsTxt(list, origin, isGsHost), {
           status: 200,
           headers: {
             "Content-Type": "text/plain; charset=utf-8",
             "Cache-Control": "public, max-age=3600, s-maxage=21600",
+          },
+        });
+      });
+    }
+
+    if (url.pathname === "/llms-full.txt" && isRead && isGsHost) {
+      return withEdgeCache(request, ctx, 3600, async () => {
+        const catalog = await getCatalog(env, origin);
+        const lines = [
+          `# soupup.ai Green Screen — Full Chroma-Verified Asset Index (${catalog.gsRaw.length} MP4 Clips)`,
+          `MCP Endpoint: ${origin}/mcp`,
+          `REST Search: ${origin}/api/search?q=<query>`,
+          "",
+          ...catalog.gsRaw.map(
+            (it) =>
+              `- [${it.id}] ${it.name} (MP4, ${it.dur ?? "?"}s, ${it.res || "720p"}, chroma=${it.chroma || "0x00ff00"}) [tags: ${(it.tags || []).join(", ")}] -> ${origin}${encodeURI(it.url)}`
+          ),
+        ];
+        return new Response(lines.join("\n") + "\n", {
+          status: 200,
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "public, max-age=1800, s-maxage=3600",
           },
         });
       });
@@ -1042,7 +1404,8 @@ export default {
     ) {
       return withEdgeCache(request, ctx, 21600, async () => {
         const catalog = await getCatalog(env, origin);
-        return new Response(JSON.stringify(renderAgentCard(catalog.raw, origin)), {
+        const list = isGsHost ? catalog.gsRaw : catalog.raw;
+        return new Response(JSON.stringify(renderAgentCard(list, origin, isGsHost)), {
           status: 200,
           headers: corsHeaders({
             "Content-Type": "application/json",
@@ -1115,19 +1478,21 @@ export default {
     // Remote MCP endpoint (Streamable HTTP JSON-RPC 2.0)
     if (url.pathname === "/mcp" || url.pathname === "/mcp/") {
       if (request.method === "POST") {
-        return handleMcpPost(request, env, ctx, origin);
+        return handleMcpPost(request, env, ctx, origin, isGsHost);
       }
       const accept = (request.headers.get("Accept") || "").toLowerCase();
       if (request.method === "GET" && accept.includes("text/html") && !accept.includes("text/event-stream")) {
+        const info = isGsHost ? GS_SERVER_INFO : SERVER_INFO;
+        const tools = isGsHost ? GS_TOOLS : TOOLS;
         return new Response(
           JSON.stringify(
             {
-              ...SERVER_INFO,
+              ...info,
               protocol: "MCP Streamable HTTP (JSON-RPC 2.0)",
               protocolVersion: PROTOCOL_VERSION,
               endpoint: `${origin}/mcp`,
               auth: "none (100% public freeware)",
-              tools: TOOLS.map((t) => ({ name: t.name, description: t.description })),
+              tools: tools.map((t) => ({ name: t.name, description: t.description })),
             },
             null,
             2
@@ -1156,10 +1521,11 @@ export default {
 
     // Well-known MCP discovery
     if (url.pathname === "/.well-known/mcp.json" && isRead) {
+      const key = isGsHost ? "soupup-greenscreen" : "soupup-sfx";
       return new Response(
         request.method === "HEAD"
           ? null
-          : JSON.stringify({ mcpServers: { "soupup-sfx": { url: `${origin}/mcp` } } }),
+          : JSON.stringify({ mcpServers: { [key]: { url: `${origin}/mcp` } } }),
         {
           status: 200,
           headers: corsHeaders({
@@ -1175,22 +1541,22 @@ export default {
       const q = url.searchParams.get("q") || "";
       const ua = request.headers.get("User-Agent") || "";
       const isProbe = isDirectoryProbe("", ua);
-      logEvent(env, ctx, "rest_search", "search", q, request, null, isProbe ? "directory_probe" : "real_agent");
+      logEvent(env, ctx, "rest_search", isGsHost ? "gs_search" : "search", q, request, null, isProbe ? "directory_probe" : "real_agent");
       const data = await handleToolCall(
-        "search_sfx",
+        isGsHost ? "search_greenscreen" : "search_sfx",
         {
           query: q,
-          type: url.searchParams.get("type") || "all",
-          pack: url.searchParams.get("pack") || undefined,
+          type: isGsHost ? "video" : url.searchParams.get("type") || "all",
+          pack: isGsHost ? "greenscreen" : url.searchParams.get("pack") || undefined,
           category: url.searchParams.get("category") || undefined,
-          cc0_only: url.searchParams.get("cc0") === "1",
+          cc0_only: !isGsHost && url.searchParams.get("cc0") === "1",
           limit: Number(url.searchParams.get("limit") || 20),
         },
         env,
         origin
       );
       if (!isProbe && q.trim() && Number(data?.total_matches || 0) === 0) {
-        logEvent(env, ctx, "zero_search", "rest", q.trim(), request, null, "real_agent");
+        logEvent(env, ctx, "zero_search", isGsHost ? "rest_gs" : "rest", q.trim(), request, null, "real_agent");
       }
       return new Response(JSON.stringify(data), {
         status: 200,

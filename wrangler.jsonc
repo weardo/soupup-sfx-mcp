@@ -8,20 +8,30 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": [
+      "/",
       "/mcp",
       "/mcp/",
       "/.well-known/*",
       "/sitemap.xml",
       "/llms.txt",
+      "/llms-full.txt",
+      "/greenscreen-manifest.json",
       "/stats",
       "/asset/*",
       "/pack/*",
       "/category/*",
       "/api/*",
+      "/gs/*",
       "/audio/*",
       "/video/*"
     ]
   },
+  "r2_buckets": [
+    {
+      "binding": "GS_BUCKET",
+      "bucket_name": "soupup-greenscreen"
+    }
+  ],
   "analytics_engine_datasets": [
     {
       "binding": "ANALYTICS",
@@ -36,6 +46,7 @@
     }
   ],
   "routes": [
-    { "pattern": "sfx.soupup.ai", "custom_domain": true }
+    { "pattern": "sfx.soupup.ai", "custom_domain": true },
+    { "pattern": "greenscreen.soupup.ai", "custom_domain": true }
   ]
 }
