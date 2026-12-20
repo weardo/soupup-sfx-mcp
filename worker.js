@@ -933,6 +933,32 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders() });
     }
 
+    // Zero-D1 fast health endpoint (< 1ms CPU) for monitors & external connectors
+    if (url.pathname === "/api/health" && isRead) {
+      const catalog = await getCatalog(env, origin);
+      const cats = catalog.categoriesResult;
+      return new Response(
+        request.method === "HEAD"
+          ? null
+          : JSON.stringify({
+              ok: true,
+              service: SERVER_INFO.name,
+              protocol: PROTOCOL_VERSION,
+              mcp: `${origin}/mcp`,
+              total_assets: cats.total_assets,
+              audio_count: cats.audio_count,
+              video_count: cats.video_count,
+              cc0_count: cats.cc0_count,
+              categories_count: cats.categories.length,
+              packs: cats.packs.map((p) => ({ id: p.packId, count: p.count, cc0: p.cc0 })),
+            }),
+        {
+          status: 200,
+          headers: corsHeaders({ "Content-Type": "application/json", "Cache-Control": "public, max-age=60" }),
+        }
+      );
+    }
+
     // Usage stats JSON endpoint (edge-cached 10m to minimize D1 row reads)
     if (url.pathname === "/api/stats" && isRead) {
       return withEdgeCache(request, ctx, 600, async () => {
