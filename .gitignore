@@ -5,3 +5,4 @@ public/thumb/
 .wrangler/
 node_modules/
 .DS_Store
+scripts/gap-report.md
