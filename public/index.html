@@ -282,7 +282,7 @@
     /* Grid */
     .grid {
       max-width: 1320px; margin: 0 auto;
-      padding: 14px 24px 110px;
+      padding: 14px 24px 28px;
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
       gap: 12px;
@@ -295,6 +295,8 @@
       display: flex; flex-direction: column; gap: 10px;
       position: relative; overflow: hidden;
       transition: border-color 0.15s, transform 0.08s, background 0.15s;
+      content-visibility: auto;
+      contain-intrinsic-size: 265px 160px;
     }
     .card:hover { background: var(--surface-2); border-color: #384d72; }
     .card.playing {
@@ -305,6 +307,39 @@
       border-color: var(--emerald);
       background: rgba(16, 185, 129, 0.07);
     }
+
+    @keyframes shimmer {
+      0% { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    .skel-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px 14px 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .skel-box {
+      border-radius: 7px;
+      background: linear-gradient(90deg, var(--surface-2) 25%, #202d48 50%, var(--surface-2) 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.25s infinite linear;
+    }
+    .load-more-wrap {
+      max-width: 1320px; margin: 0 auto; padding: 12px 24px 96px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .load-status {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .top-btn {
+      position: fixed; right: 20px; bottom: 22px; z-index: 45;
+      padding: 9px 14px; border-radius: 99px;
+      background: rgba(19, 26, 42, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid var(--turbo); color: var(--turbo);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      cursor: pointer; opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: 0.18s;
+    }
+    .top-btn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .top-btn:hover { background: var(--turbo); color: var(--void); }
 
     .card-top {
       display: flex; align-items: flex-start; gap: 10px;
@@ -389,6 +424,8 @@
     .vid-wrap video, .vid-wrap .vid-thumb {
       width: 100%; height: 100%; object-fit: cover; display: block;
     }
+    .vid-wrap .vid-thumb { opacity: 0; transition: opacity 0.22s ease; }
+    .vid-wrap .vid-thumb.loaded { opacity: 1; }
     .vid-overlay {
       position: absolute; inset: 0; display: grid; place-items: center;
       background: rgba(11,15,25,0.28); transition: opacity 0.15s; pointer-events: none;
@@ -604,6 +641,13 @@
   </noscript>
 </main>
 
+<div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
+  <div id="loadMoreSentinel" style="height:1px;width:100%;"></div>
+  <button id="loadMoreBtn">Load More Sounds</button>
+  <div class="load-status" id="loadStatus"></div>
+</div>
+<button class="top-btn" id="backToTopBtn" title="Back to top">↑ Top</button>
+
 <div class="batch-bar" id="batchBar">
   <span class="batch-count"><span id="selCount">0</span> selected</span>
   <button id="zipSelectedBtn" class="btn-cyan">↓ Download Selected (.zip)</button>
@@ -784,6 +828,47 @@ const favCountEl = document.getElementById("favCount");
 const batchBar = document.getElementById("batchBar");
 const selCountEl = document.getElementById("selCount");
 const toastEl = document.getElementById("toast");
+const loadMoreWrap = document.getElementById("loadMoreWrap");
+const loadMoreSentinel = document.getElementById("loadMoreSentinel");
+const loadMoreBtn = document.getElementById("loadMoreBtn");
+const loadStatus = document.getElementById("loadStatus");
+const backToTopBtn = document.getElementById("backToTopBtn");
+const PAGE_SIZE = 48;
+let renderedCount = 0;
+let searchDebounce = null;
+
+function renderSkeletons(n = 12) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement("div");
+    el.className = "skel-card";
+    el.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center;">
+        <div class="skel-box" style="width:36px;height:36px;border-radius:10px;flex-shrink:0;"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+          <div class="skel-box" style="height:13px;width:72%;"></div>
+          <div class="skel-box" style="height:10px;width:48%;"></div>
+        </div>
+      </div>
+      <div class="skel-box" style="height:34px;width:100%;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;">
+        <div class="skel-box" style="height:20px;width:90px;"></div>
+        <div class="skel-box" style="height:24px;width:62px;"></div>
+      </div>`;
+    frag.appendChild(el);
+  }
+  grid.innerHTML = "";
+  grid.appendChild(frag);
+}
+renderSkeletons(12);
+
+const videoVisObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting && entry.target === currentCard && currentAudio && currentAudio.tagName === "VIDEO") {
+      stopAudio();
+    }
+  }
+}, { threshold: 0.02 });
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -801,6 +886,7 @@ function setAutoBtnState(active) {
 
 function cleanupCardVideo(cardEl) {
   if (!cardEl) return;
+  videoVisObserver.unobserve(cardEl);
   const v = cardEl.querySelector("video");
   if (v) {
     v.pause();
@@ -869,6 +955,7 @@ function playItem(item, cardEl, onEnd, seekRatio = null) {
     media.playsInline = true;
     media.preload = "auto";
     wrap.insertBefore(media, wrap.firstChild);
+    videoVisObserver.observe(cardEl);
   } else {
     media = new Audio(encodeURI(item.url) + "?v=2");
   }
@@ -958,6 +1045,176 @@ function encodeSlugPath(slug) {
   return String(slug || "").split("/").map(encodeURIComponent).join("/");
 }
 
+function buildCard(it, globalIdx) {
+  const card = document.createElement("div");
+  const isSel = selected.has(it.id);
+  const isFav = favs.has(it.id);
+  card.className = "card" + (isSel ? " selected" : "");
+
+  const licCls = it.cc0 ? "badge cc0"
+    : it.packId === "indian-sfx" ? "badge indian"
+    : it.packId === "indian-videos" ? "badge vid"
+    : it.packId === "remotion" ? "badge remotion" : "badge memes";
+  const durTxt = it.dur != null ? `${it.dur.toFixed(2)}s` : "";
+  const sizeTxt = it.kb >= 1024 ? `${(it.kb / 1024).toFixed(1)} MB` : `${it.kb} KB`;
+  const dlNum = getDownloadCount(it);
+
+  const imgAttrs = globalIdx < 8
+    ? `fetchpriority="high" decoding="async"`
+    : `loading="lazy" decoding="async"`;
+  const vidBlock = it.type === "video" ? `
+    <div class="vid-wrap">
+      <img class="vid-thumb" src="${encodeURI(it.thumb || "/brand/og-soupup-1200x630.png")}" alt="${escHtml(it.name)}" ${imgAttrs} />
+      <div class="vid-overlay"><span>▶</span></div>
+    </div>` : "";
+
+  const wfHex = it.wf || "4444444444444444444444444444444444444444";
+  const barsHtml = Array.from(wfHex).map(ch => {
+    const pct = Math.max(12, Math.round((parseInt(ch, 16) / 15) * 100));
+    return `<span class="wave-bar" style="height:${pct}%"></span>`;
+  }).join("");
+
+  card.innerHTML = `
+    ${vidBlock}
+    <div class="card-top">
+      <button class="play-btn" title="Play / Stop">▶</button>
+      <div class="title-wrap">
+        <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
+        <div class="card-sub">
+          <span>${escHtml(it.ext)}</span>
+          ${durTxt ? `<span class="sep">·</span><span>${durTxt}</span>` : ""}
+          <span class="sep">·</span><span>${sizeTxt}</span>
+          <span class="sep">·</span><span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">↓${formatCount(dlNum)}</span>
+        </div>
+      </div>
+      <div class="top-icons">
+        <a class="icon-btn" href="/asset/${encodeSlugPath(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
+        <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
+        <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
+      </div>
+    </div>
+    <div class="wave-wrap" title="Click anywhere on waveform to play or scrub">
+      <div class="wave-layer wave-base">${barsHtml}</div>
+      <div class="wave-played-clip"><div class="wave-played-inner">${barsHtml}</div></div>
+    </div>
+    <div class="card-foot">
+      <div class="badges">
+        <span class="${licCls}">${it.license}</span>
+        <span class="badge cat">${it.category}</span>
+      </div>
+      <a class="dl-link" href="${encodeURI(it.url)}?dl=1&v=2" download="${it.file}" title="Direct 1-click download">↓ ${it.ext}</a>
+    </div>
+  `;
+
+  const thumb = card.querySelector(".vid-thumb");
+  if (thumb) {
+    if (thumb.complete) thumb.classList.add("loaded");
+    else thumb.addEventListener("load", () => thumb.classList.add("loaded"), { once: true });
+    thumb.addEventListener("error", () => thumb.classList.add("loaded"), { once: true });
+  }
+
+  const triggerPlay = () => {
+    autoPlaying = false;
+    setAutoBtnState(false);
+    playItem(it, card);
+  };
+  card.querySelector(".play-btn").addEventListener("click", triggerPlay);
+  card.querySelector(".title-wrap").addEventListener("click", triggerPlay);
+  card.querySelector(".wave-wrap").addEventListener("click", (e) => {
+    autoPlaying = false;
+    setAutoBtnState(false);
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    playItem(it, card, null, ratio);
+  });
+  const vw = card.querySelector(".vid-wrap");
+  if (vw) vw.addEventListener("click", triggerPlay);
+
+  card.querySelector(".dl-link").addEventListener("click", () => {
+    trackEvent("sfx_download", { asset_id: it.id, asset_pack: it.packId, asset_type: it.type });
+    const key = assetDownloadKey(it);
+    downloadCounts[key] = (downloadCounts[key] || 0) + 1;
+    totalDownloads += 1;
+    updateHeroDownloads();
+    const countEl = card.querySelector(".dl-count");
+    if (countEl) {
+      const next = downloadCounts[key];
+      countEl.textContent = `↓${formatCount(next)}`;
+      countEl.title = `${next} downloads`;
+      countEl.classList.add("has-dl");
+    }
+  });
+
+  const favBtn = card.querySelector(".fav-btn");
+  favBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const nowFav = !favs.has(it.id);
+    if (nowFav) favs.add(it.id); else favs.delete(it.id);
+    localStorage.setItem("soupup_sfx_favs", JSON.stringify([...favs]));
+    favCountEl.textContent = favs.size;
+    if (currentPack === "FAVS") {
+      render();
+    } else {
+      favBtn.classList.toggle("fav", nowFav);
+      favBtn.textContent = nowFav ? "★" : "☆";
+    }
+  });
+
+  card.querySelector(".sel-check").addEventListener("change", (e) => {
+    if (e.target.checked) selected.add(it.id); else selected.delete(it.id);
+    card.classList.toggle("selected", e.target.checked);
+    updateBatchBar();
+  });
+
+  return card;
+}
+
+function updateLoadMoreUI() {
+  const remaining = filtered.length - renderedCount;
+  if (remaining > 0) {
+    loadMoreWrap.style.display = "flex";
+    loadMoreBtn.style.display = "inline-flex";
+    loadMoreBtn.textContent = `Load More (${remaining.toLocaleString()} remaining)`;
+    loadStatus.textContent = `Loaded ${renderedCount.toLocaleString()} of ${filtered.length.toLocaleString()} matching assets`;
+  } else if (filtered.length > PAGE_SIZE) {
+    loadMoreWrap.style.display = "flex";
+    loadMoreBtn.style.display = "none";
+    loadStatus.textContent = `All ${filtered.length.toLocaleString()} matching assets loaded`;
+  } else {
+    loadMoreWrap.style.display = "none";
+  }
+}
+
+function appendNextBatch() {
+  if (renderedCount >= filtered.length) {
+    updateLoadMoreUI();
+    return;
+  }
+  const end = Math.min(renderedCount + PAGE_SIZE, filtered.length);
+  const frag = document.createDocumentFragment();
+  for (let i = renderedCount; i < end; i++) {
+    frag.appendChild(buildCard(filtered[i], i));
+  }
+  grid.appendChild(frag);
+  renderedCount = end;
+  updateLoadMoreUI();
+}
+
+const infiniteObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.isIntersecting && renderedCount < filtered.length) {
+      appendNextBatch();
+    }
+  }
+}, { rootMargin: "700px 0px" });
+infiniteObserver.observe(loadMoreSentinel);
+loadMoreBtn.addEventListener("click", appendNextBatch);
+
+window.addEventListener("scroll", () => {
+  backToTopBtn.classList.toggle("show", window.scrollY > 650);
+}, { passive: true });
+backToTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
 function render() {
   const rawQ = searchEl.value.trim();
   const q = normSearch(rawQ);
@@ -983,10 +1240,12 @@ function render() {
   }
 
   favCountEl.textContent = favs.size;
-  countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} curated sounds`;
+  countLabel.textContent = `Showing ${filtered.length.toLocaleString()} of ${allItems.length.toLocaleString()} curated assets`;
 
   grid.innerHTML = "";
+  renderedCount = 0;
   if (filtered.length === 0) {
+    loadMoreWrap.style.display = "none";
     const empty = document.createElement("div");
     empty.style.cssText = "grid-column:1/-1;padding:28px 22px;background:var(--surface);border:1px solid var(--border);border-radius:14px;text-align:center;";
     empty.innerHTML = q.length >= 2
@@ -1011,113 +1270,7 @@ function render() {
     }
     return;
   }
-  const frag = document.createDocumentFragment();
-  filtered.forEach(it => {
-    const card = document.createElement("div");
-    const isSel = selected.has(it.id);
-    const isFav = favs.has(it.id);
-    card.className = "card" + (isSel ? " selected" : "");
-
-    const licCls = it.cc0 ? "badge cc0"
-      : it.packId === "indian-sfx" ? "badge indian"
-      : it.packId === "indian-videos" ? "badge vid"
-      : it.packId === "remotion" ? "badge remotion" : "badge memes";
-    const durTxt = it.dur != null ? `${it.dur.toFixed(2)}s` : "";
-    const sizeTxt = it.kb >= 1024 ? `${(it.kb / 1024).toFixed(1)} MB` : `${it.kb} KB`;
-    const dlNum = getDownloadCount(it);
-
-    const vidBlock = it.type === "video" ? `
-      <div class="vid-wrap">
-        <img class="vid-thumb" src="${encodeURI(it.thumb || "/brand/og-soupup-1200x630.png")}" alt="${it.name}" loading="lazy" decoding="async" />
-        <div class="vid-overlay"><span>▶</span></div>
-      </div>` : "";
-
-    const wfHex = it.wf || "4444444444444444444444444444444444444444";
-    const barsHtml = Array.from(wfHex).map(ch => {
-      const pct = Math.max(12, Math.round((parseInt(ch, 16) / 15) * 100));
-      return `<span class="wave-bar" style="height:${pct}%"></span>`;
-    }).join("");
-
-    card.innerHTML = `
-      ${vidBlock}
-      <div class="card-top">
-        <button class="play-btn" title="Play / Stop">▶</button>
-        <div class="title-wrap">
-          <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
-          <div class="card-sub">
-            <span>${escHtml(it.ext)}</span>
-            ${durTxt ? `<span class="sep">·</span><span>${durTxt}</span>` : ""}
-            <span class="sep">·</span><span>${sizeTxt}</span>
-            <span class="sep">·</span><span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">↓${formatCount(dlNum)}</span>
-          </div>
-        </div>
-        <div class="top-icons">
-          <a class="icon-btn" href="/asset/${encodeSlugPath(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
-          <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
-          <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
-        </div>
-      </div>
-      <div class="wave-wrap" title="Click anywhere on waveform to play or scrub">
-        <div class="wave-layer wave-base">${barsHtml}</div>
-        <div class="wave-played-clip"><div class="wave-played-inner">${barsHtml}</div></div>
-      </div>
-      <div class="card-foot">
-        <div class="badges">
-          <span class="${licCls}">${it.license}</span>
-          <span class="badge cat">${it.category}</span>
-        </div>
-        <a class="dl-link" href="${encodeURI(it.url)}?dl=1&v=2" download="${it.file}" title="Direct 1-click download">↓ ${it.ext}</a>
-      </div>
-    `;
-
-    const triggerPlay = () => {
-      autoPlaying = false;
-      setAutoBtnState(false);
-      playItem(it, card);
-    };
-    card.querySelector(".play-btn").addEventListener("click", triggerPlay);
-    card.querySelector(".title-wrap").addEventListener("click", triggerPlay);
-    card.querySelector(".wave-wrap").addEventListener("click", (e) => {
-      autoPlaying = false;
-      setAutoBtnState(false);
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      playItem(it, card, null, ratio);
-    });
-    const vw = card.querySelector(".vid-wrap");
-    if (vw) vw.addEventListener("click", triggerPlay);
-
-    card.querySelector(".dl-link").addEventListener("click", () => {
-      trackEvent("sfx_download", { asset_id: it.id, asset_pack: it.packId, asset_type: it.type });
-      const key = assetDownloadKey(it);
-      downloadCounts[key] = (downloadCounts[key] || 0) + 1;
-      totalDownloads += 1;
-      updateHeroDownloads();
-      const countEl = card.querySelector(".dl-count");
-      if (countEl) {
-        const next = downloadCounts[key];
-        countEl.textContent = `↓${formatCount(next)}`;
-        countEl.title = `${next} downloads`;
-        countEl.classList.add("has-dl");
-      }
-    });
-
-    card.querySelector(".fav-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (favs.has(it.id)) favs.delete(it.id); else favs.add(it.id);
-      localStorage.setItem("soupup_sfx_favs", JSON.stringify([...favs]));
-      render();
-    });
-
-    card.querySelector(".sel-check").addEventListener("change", (e) => {
-      if (e.target.checked) selected.add(it.id); else selected.delete(it.id);
-      card.classList.toggle("selected", e.target.checked);
-      updateBatchBar();
-    });
-
-    frag.appendChild(card);
-  });
-  grid.appendChild(frag);
+  appendNextBatch();
 }
 
 async function downloadZipForItems(items, zipName, btnEl) {
@@ -1192,7 +1345,10 @@ catSelect.addEventListener("change", () => {
   currentCat = catSelect.value;
   render();
 });
-searchEl.addEventListener("input", render);
+searchEl.addEventListener("input", () => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(render, 120);
+});
 volEl.addEventListener("input", () => {
   if (currentAudio) currentAudio.volume = parseFloat(volEl.value);
 });
@@ -1212,6 +1368,7 @@ playAllBtn.addEventListener("click", () => {
       setAutoBtnState(false);
       return;
     }
+    if (autoIdx >= renderedCount) appendNextBatch();
     const it = filtered[autoIdx];
     const card = grid.children[autoIdx];
     if (card) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1234,7 +1391,11 @@ document.getElementById("zipSelectedBtn").addEventListener("click", (e) => {
 document.getElementById("clearSelBtn").addEventListener("click", () => {
   selected.clear();
   updateBatchBar();
-  render();
+  grid.querySelectorAll(".card.selected").forEach((c) => {
+    c.classList.remove("selected");
+    const cb = c.querySelector(".sel-check");
+    if (cb) cb.checked = false;
+  });
 });
 
 // Keyboard shortcuts

@@ -144,16 +144,52 @@
     }
 
     .grid {
-      max-width: 1320px; margin: 0 auto; padding: 14px 22px 80px;
+      max-width: 1320px; margin: 0 auto; padding: 14px 22px 24px;
       display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
     }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
       padding: 12px; display: flex; flex-direction: column; gap: 9px;
       transition: border-color 0.15s, background 0.15s;
+      content-visibility: auto;
+      contain-intrinsic-size: 280px 265px;
     }
     .card:hover { background: var(--surface-2); border-color: rgba(34,197,94,0.45); }
     .card.playing { border-color: var(--green-bright); box-shadow: 0 0 0 1px var(--green-bright); }
+
+    /* Skeleton & Infinite Scroll Controls */
+    @keyframes shimmer {
+      0% { background-position: -400px 0; }
+      100% { background-position: 400px 0; }
+    }
+    .skel-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 13px;
+      padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .skel-box {
+      border-radius: 8px;
+      background: linear-gradient(90deg, var(--surface-2) 25%, #1f2e4a 50%, var(--surface-2) 75%);
+      background-size: 800px 100%;
+      animation: shimmer 1.25s infinite linear;
+    }
+    .load-more-wrap {
+      max-width: 1320px; margin: 0 auto; padding: 12px 22px 64px;
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .load-status {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--muted);
+    }
+    .top-btn {
+      position: fixed; right: 20px; bottom: 22px; z-index: 45;
+      padding: 9px 14px; border-radius: 99px;
+      background: rgba(15, 23, 38, 0.92); backdrop-filter: blur(10px);
+      border: 1px solid var(--green); color: var(--green-bright);
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      cursor: pointer; opacity: 0; pointer-events: none; transform: translateY(10px);
+      transition: 0.18s;
+    }
+    .top-btn.show { opacity: 1; pointer-events: auto; transform: translateY(0); }
+    .top-btn:hover { background: var(--green); color: #041b11; }
 
     .stage {
       position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
@@ -164,6 +200,8 @@
     .stage img, .stage video, .stage canvas {
       width: 100%; height: 100%; object-fit: cover; display: block;
     }
+    .stage img.stage-thumb { opacity: 0; transition: opacity 0.22s ease; }
+    .stage img.stage-thumb.loaded { opacity: 1; }
     .stage canvas { position: absolute; inset: 0; }
     .play-badge {
       position: absolute; inset: 0; display: grid; place-items: center;
@@ -296,6 +334,12 @@
   </div>
 
   <main class="grid" id="grid"></main>
+  <div class="load-more-wrap" id="loadMoreWrap" style="display:none;">
+    <div id="loadMoreSentinel" style="height:1px;width:100%;"></div>
+    <button class="btn" id="loadMoreBtn">Load More Green Screens</button>
+    <div class="load-status" id="loadStatus"></div>
+  </div>
+  <button class="top-btn" id="backToTopBtn" title="Back to top">↑ Top</button>
 
   <footer>
     <span>100% Freeware · Zero Ads · No Login · Pixel-Verified Chroma Key MP4s</span>
@@ -330,17 +374,56 @@
 
 <script>
 let allItems = [];
+let filteredItems = [];
+let renderedCount = 0;
+const PAGE_SIZE = 36;
 let currentCat = "ALL";
 let liveChromaKey = true;
 let activeCard = null;
 let activeVideo = null;
 let activeRaf = null;
+let searchDebounce = null;
 
 const grid = document.getElementById("grid");
 const searchEl = document.getElementById("search");
 const countLabel = document.getElementById("countLabel");
 const keyPreviewBtn = document.getElementById("keyPreviewBtn");
 const toastEl = document.getElementById("toast");
+const loadMoreWrap = document.getElementById("loadMoreWrap");
+const loadMoreSentinel = document.getElementById("loadMoreSentinel");
+const loadMoreBtn = document.getElementById("loadMoreBtn");
+const loadStatus = document.getElementById("loadStatus");
+const backToTopBtn = document.getElementById("backToTopBtn");
+
+// Show instant shimmer skeletons while manifest loads (zero layout shift)
+function renderSkeletons(n = 12) {
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < n; i++) {
+    const el = document.createElement("div");
+    el.className = "skel-card";
+    el.innerHTML = `
+      <div class="skel-box" style="aspect-ratio:16/9;width:100%;"></div>
+      <div class="skel-box" style="height:15px;width:72%;"></div>
+      <div class="skel-box" style="height:11px;width:54%;"></div>
+      <div style="display:flex;justify-content:space-between;gap:8px;margin-top:2px;">
+        <div class="skel-box" style="height:26px;width:82px;"></div>
+        <div class="skel-box" style="height:26px;width:68px;"></div>
+      </div>`;
+    frag.appendChild(el);
+  }
+  grid.innerHTML = "";
+  grid.appendChild(frag);
+}
+renderSkeletons(12);
+
+// Auto-stop active playing video/canvas if scrolled completely out of view
+const videoVisObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting && entry.target === activeCard) {
+      stopActive();
+    }
+  }
+}, { threshold: 0.02 });
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -378,6 +461,7 @@ function stopActive() {
     activeVideo = null;
   }
   if (activeCard) {
+    videoVisObserver.unobserve(activeCard);
     const cvs = activeCard.querySelector("canvas");
     if (cvs) cvs.remove();
     const img = activeCard.querySelector(".stage-thumb");
@@ -421,6 +505,7 @@ function playClip(it, card) {
   activeCard = card;
   activeVideo = video;
   card.classList.add("playing");
+  videoVisObserver.observe(card);
 
   function renderChroma() {
     if (activeVideo !== video || !ctx) return;
@@ -452,11 +537,109 @@ function playClip(it, card) {
   video.play().catch(() => {});
 }
 
+function buildCard(it, globalIdx) {
+  const card = document.createElement("article");
+  card.className = "card";
+  const cssHex = "#" + String(it.chroma || "0x00ff00").replace(/^0x|^#/, "");
+  const slug = (it.file || "").replace(/\.[^.]+$/, "");
+  const isAboveFold = globalIdx < 8;
+  const imgAttrs = isAboveFold
+    ? `fetchpriority="high" decoding="async"`
+    : `loading="lazy" decoding="async"`;
+  card.innerHTML = `
+    <div class="stage" title="Click to preview${liveChromaKey ? " (Live Chroma Key ON)" : ""}">
+      <img class="stage-thumb" src="${encodeURI(it.thumb)}" alt="${escHtml(it.name)}" ${imgAttrs} />
+      <div class="play-badge"><span>▶</span></div>
+      <div class="chroma-chip"><span class="chroma-dot" style="background:${cssHex}"></span>${escHtml(it.chroma || "0x00ff00")}</div>
+      <div class="dur-chip">${it.dur ? it.dur.toFixed(1) + "s" : "MP4"}</div>
+    </div>
+    <div class="card-head">
+      <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
+      <a href="/asset/greenscreen/${encodeURIComponent(slug)}" title="Open shareable page" style="font-size:13px;color:var(--muted);">↗</a>
+    </div>
+    <div class="card-meta">
+      <span>${escHtml(it.res || "720p")}</span>
+      <span>·</span>
+      <span>${formatSize(it.kb)}</span>
+      <span>·</span>
+      <span>${it.hasAudio ? "🔊 Audio" : "🔇 Mute"}</span>
+      <span>·</span>
+      <span>${escHtml((it.category || "").replace(/^gs-/, ""))}</span>
+    </div>
+    <div class="card-actions">
+      <button class="act-btn copy-ff" title="Copy ready-to-run FFmpeg chromakey command">📋 FFmpeg</button>
+      <a class="act-btn dl" href="${encodeURI(it.url)}?dl=1" download="${escHtml(it.file)}">↓ MP4</a>
+    </div>
+  `;
+  const thumbImg = card.querySelector(".stage-thumb");
+  if (thumbImg.complete) thumbImg.classList.add("loaded");
+  else thumbImg.addEventListener("load", () => thumbImg.classList.add("loaded"), { once: true });
+  thumbImg.addEventListener("error", () => thumbImg.classList.add("loaded"), { once: true });
+
+  card.querySelector(".stage").addEventListener("click", () => playClip(it, card));
+  card.querySelector(".copy-ff").addEventListener("click", () => {
+    navigator.clipboard.writeText(ffmpegChromaCmd(it));
+    showToast(`Copied FFmpeg chromakey for ${it.name}`);
+    trackEvent("gs_copy_ffmpeg", { asset_id: it.id });
+  });
+  card.querySelector(".dl").addEventListener("click", () => {
+    trackEvent("gs_download", { asset_id: it.id, category: it.category });
+  });
+  return card;
+}
+
+function updateLoadMoreUI() {
+  const remaining = filteredItems.length - renderedCount;
+  if (remaining > 0) {
+    loadMoreWrap.style.display = "flex";
+    loadMoreBtn.style.display = "inline-flex";
+    loadMoreBtn.textContent = `Load More (${remaining.toLocaleString()} remaining)`;
+    loadStatus.textContent = `Loaded ${renderedCount.toLocaleString()} of ${filteredItems.length.toLocaleString()} matching clips`;
+  } else if (filteredItems.length > PAGE_SIZE) {
+    loadMoreWrap.style.display = "flex";
+    loadMoreBtn.style.display = "none";
+    loadStatus.textContent = `All ${filteredItems.length.toLocaleString()} matching green screens loaded`;
+  } else {
+    loadMoreWrap.style.display = "none";
+  }
+}
+
+function appendNextBatch() {
+  if (renderedCount >= filteredItems.length) {
+    updateLoadMoreUI();
+    return;
+  }
+  const end = Math.min(renderedCount + PAGE_SIZE, filteredItems.length);
+  const frag = document.createDocumentFragment();
+  for (let i = renderedCount; i < end; i++) {
+    frag.appendChild(buildCard(filteredItems[i], i));
+  }
+  grid.appendChild(frag);
+  renderedCount = end;
+  updateLoadMoreUI();
+}
+
+const infiniteObserver = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (entry.isIntersecting && renderedCount < filteredItems.length) {
+      appendNextBatch();
+    }
+  }
+}, { rootMargin: "700px 0px" });
+infiniteObserver.observe(loadMoreSentinel);
+loadMoreBtn.addEventListener("click", appendNextBatch);
+
+window.addEventListener("scroll", () => {
+  backToTopBtn.classList.toggle("show", window.scrollY > 650);
+}, { passive: true });
+backToTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
 function render() {
+  stopActive();
   const rawQ = searchEl.value.trim();
   const q = norm(rawQ);
   const toks = q ? q.split(" ").filter(Boolean) : [];
-  const filtered = allItems.filter((it) => {
+  filteredItems = allItems.filter((it) => {
     if (currentCat !== "ALL" && it.category !== currentCat) return false;
     if (toks.length) {
       const hay = it._hay || (it._hay = norm(`${it.name} ${(it.tags || []).join(" ")} ${it.category} ${it.file}`));
@@ -465,9 +648,11 @@ function render() {
     return true;
   });
 
-  countLabel.textContent = `Showing ${filtered.length} of ${allItems.length} chroma-verified green screens`;
+  countLabel.textContent = `Showing ${filteredItems.length.toLocaleString()} of ${allItems.length.toLocaleString()} chroma-verified green screens`;
   grid.innerHTML = "";
-  if (!filtered.length) {
+  renderedCount = 0;
+  if (!filteredItems.length) {
+    loadMoreWrap.style.display = "none";
     const empty = document.createElement("div");
     empty.style.cssText = "grid-column:1/-1;padding:30px 20px;background:var(--surface);border:1px solid var(--border);border-radius:14px;text-align:center;";
     empty.innerHTML = rawQ.length >= 2
@@ -491,49 +676,7 @@ function render() {
     return;
   }
 
-  const frag = document.createDocumentFragment();
-  for (const it of filtered) {
-    const card = document.createElement("article");
-    card.className = "card";
-    const cssHex = "#" + String(it.chroma || "0x00ff00").replace(/^0x|^#/, "");
-    const slug = (it.file || "").replace(/\.[^.]+$/, "");
-    card.innerHTML = `
-      <div class="stage" title="Click to preview${liveChromaKey ? " (Live Chroma Key ON)" : ""}">
-        <img class="stage-thumb" src="${encodeURI(it.thumb)}" alt="${escHtml(it.name)}" loading="lazy" decoding="async" />
-        <div class="play-badge"><span>▶</span></div>
-        <div class="chroma-chip"><span class="chroma-dot" style="background:${cssHex}"></span>${escHtml(it.chroma || "0x00ff00")}</div>
-        <div class="dur-chip">${it.dur ? it.dur.toFixed(1) + "s" : "MP4"}</div>
-      </div>
-      <div class="card-head">
-        <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
-        <a href="/asset/greenscreen/${encodeURIComponent(slug)}" title="Open shareable page" style="font-size:13px;color:var(--muted);">↗</a>
-      </div>
-      <div class="card-meta">
-        <span>${escHtml(it.res || "720p")}</span>
-        <span>·</span>
-        <span>${formatSize(it.kb)}</span>
-        <span>·</span>
-        <span>${it.hasAudio ? "🔊 Audio" : "🔇 Mute"}</span>
-        <span>·</span>
-        <span>${escHtml((it.category || "").replace(/^gs-/, ""))}</span>
-      </div>
-      <div class="card-actions">
-        <button class="act-btn copy-ff" title="Copy ready-to-run FFmpeg chromakey command">📋 FFmpeg</button>
-        <a class="act-btn dl" href="${encodeURI(it.url)}?dl=1" download="${escHtml(it.file)}">↓ MP4</a>
-      </div>
-    `;
-    card.querySelector(".stage").addEventListener("click", () => playClip(it, card));
-    card.querySelector(".copy-ff").addEventListener("click", () => {
-      navigator.clipboard.writeText(ffmpegChromaCmd(it));
-      showToast(`Copied FFmpeg chromakey for ${it.name}`);
-      trackEvent("gs_copy_ffmpeg", { asset_id: it.id });
-    });
-    card.querySelector(".dl").addEventListener("click", () => {
-      trackEvent("gs_download", { asset_id: it.id, category: it.category });
-    });
-    frag.appendChild(card);
-  }
-  grid.appendChild(frag);
+  appendNextBatch();
 }
 
 keyPreviewBtn.addEventListener("click", () => {
@@ -552,7 +695,10 @@ document.querySelectorAll(".cat-pill").forEach((btn) => {
   });
 });
 
-searchEl.addEventListener("input", render);
+searchEl.addEventListener("input", () => {
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(render, 120);
+});
 document.addEventListener("keydown", (e) => {
   const tag = document.activeElement?.tagName || "";
   if (e.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") { e.preventDefault(); searchEl.focus(); }

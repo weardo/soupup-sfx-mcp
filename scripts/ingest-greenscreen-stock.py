@@ -107,9 +107,16 @@ def http_get_json(url, headers=None, timeout=25):
 
 def download_file(url, dest, headers=None, timeout=60):
     hdrs = {"User-Agent": UA, **(headers or {})}
-    req = urllib.request.Request(url, headers=hdrs)
-    with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as f:
-        shutil.copyfileobj(r, f)
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers=hdrs)
+            with urllib.request.urlopen(req, timeout=timeout) as r, open(dest, "wb") as f:
+                shutil.copyfileobj(r, f)
+            return
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(2.0 * (attempt + 1))
 
 
 def harvest_pixabay(api_key, seen_src_ids):
