@@ -194,6 +194,9 @@
     .stage {
       position: relative; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
       cursor: pointer; border: 1px solid rgba(255,255,255,0.07);
+      background: #060911;
+    }
+    .stage.keying {
       background:
         repeating-conic-gradient(#1b2538 0% 25%, #111827 0% 50%) 50% / 18px 18px;
     }
@@ -316,7 +319,7 @@
         <span class="ico">🔍</span>
         <input id="search" type="search" placeholder="Search green screens: cat vibing, confused travolta, subscribe, explosion, baburao, goku... (press /)" autocomplete="off" />
       </div>
-      <button class="btn active" id="keyPreviewBtn" title="Live remove green screen background on playback">🟩 Live Chroma-Key Preview: ON</button>
+      <button class="btn" id="keyPreviewBtn" title="Optional: preview live green-screen transparency removal during playback">⬜ Preview Key Removal: OFF</button>
     </div>
     <div class="cat-row" id="catRow">
       <button class="cat-pill active" data-cat="ALL">All</button>
@@ -378,7 +381,7 @@ let filteredItems = [];
 let renderedCount = 0;
 const PAGE_SIZE = 36;
 let currentCat = "ALL";
-let liveChromaKey = true;
+let liveChromaKey = false;
 let activeCard = null;
 let activeVideo = null;
 let activeRaf = null;
@@ -462,6 +465,8 @@ function stopActive() {
   }
   if (activeCard) {
     videoVisObserver.unobserve(activeCard);
+    const st = activeCard.querySelector(".stage");
+    if (st) st.classList.remove("keying");
     const cvs = activeCard.querySelector("canvas");
     if (cvs) cvs.remove();
     const img = activeCard.querySelector(".stage-thumb");
@@ -493,6 +498,7 @@ function playClip(it, card) {
   const [kr, kg, kb] = hexToRgb(it.chroma);
 
   if (liveChromaKey) {
+    stage.classList.add("keying");
     video.style.opacity = "0";
     video.style.position = "absolute";
     canvas = document.createElement("canvas");
@@ -682,7 +688,7 @@ function render() {
 keyPreviewBtn.addEventListener("click", () => {
   liveChromaKey = !liveChromaKey;
   keyPreviewBtn.classList.toggle("active", liveChromaKey);
-  keyPreviewBtn.textContent = liveChromaKey ? "🟩 Live Chroma-Key Preview: ON" : "⬜ Live Chroma-Key Preview: OFF";
+  keyPreviewBtn.textContent = liveChromaKey ? "🟩 Preview Key Removal: ON" : "⬜ Preview Key Removal: OFF";
   stopActive();
 });
 
