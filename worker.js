@@ -249,6 +249,21 @@ const GS_TOOLS = [
 const DIRECTORY_PROBE_RE =
   /mcpbeat|glimind|sentineloracle|alalanet|posthog-mcp-registry|contextdog|glama|ainet-probe|talaria|brickblue|mcptry|everymcp|burs-?ia|botpolis|rankshark|invokerank|kitscout|verifymcp|sniffmcp|mcp-index|mcp-check|agentprobe|agentsieve|sealkeeper|protogrid|addrbook|histor\/|mcphub-probe|yactimcp|mcpwatch|agentvalcon|reliability-bureau|agent2tool-verify|testedmcp|fansachat|mcpyp|creora-mcp|7maps-bot|moonglade|mcp2-research|enerlio|blackbox-exporter|uptime-kuma|uptimerobot|audit-test|soupup-verify/i;
 
+// Search engine crawlers, link-preview fetchers & headless scrapers (excluded from ?dl=1 counters)
+const CRAWLER_BOT_RE =
+  /googlebot|bingbot|yandex|duckduckbot|baiduspider|applebot|gptbot|oai-searchbot|claudebot|claude-web|perplexitybot|bytespider|amazonbot|ahrefsbot|semrushbot|mj12bot|dotbot|meta-externalagent|facebookexternalhit|twitterbot|discordbot|telegrambot|slackbot|whatsapp|linkedinbot|headlesschrome|playwright|puppeteer|lighthouse|pagespeed|crawler|spider|slurp|scraper|archiver|scrapy|petalbot|sogou|exabot|facebot|ia_archiver|rogerbot|mj12/i;
+
+function isCrawlerBot(uaStr = "", request = null) {
+  const ua = String(uaStr || "");
+  if (CRAWLER_BOT_RE.test(ua)) return true;
+  // Cloudflare verified bots & known crawler hints
+  const cfBot = request?.cf?.verifiedBotCategory;
+  if (cfBot) return true;
+  // Bare Chrome/AppleWebKit crawler UA without a real browser/version token (e.g. Googlebot/Headless fetch)
+  if (/AppleWebKit\/537\.36 \(KHTML, like Gecko\)\s*$/i.test(ua.trim())) return true;
+  return false;
+}
+
 function isDirectoryProbe(clientStr, uaStr = "", toolName = "") {
   if (toolName && (toolName.startsWith("__") || toolName.includes("nonexistent") || toolName.includes("probe"))) {
     return true;
@@ -1218,11 +1233,16 @@ async function serveR2GreenScreen(request, env, ctx, url) {
     const rawName = key.split("/").pop() || "greenscreen.mp4";
     const safeName = rawName.replace(/["\\\r\n]/g, "_");
     headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
+    headers.set("X-Robots-Tag", "noindex, nofollow");
     const ua = request.headers.get("User-Agent") || "";
-    const trafficClass = isDirectoryProbe("", ua) ? "directory_probe" : "real_download";
-    const dlKey = key.startsWith("videos/") ? `greenscreen/${key.slice("videos/".length)}` : key;
-    logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
-    bumpDownloadCounter(env, ctx, dlKey);
+    const isBot = isCrawlerBot(ua, request);
+    const isProbe = isDirectoryProbe("", ua);
+    if (!isBot) {
+      const trafficClass = isProbe ? "directory_probe" : "real_download";
+      const dlKey = key.startsWith("videos/") ? `greenscreen/${key.slice("videos/".length)}` : key;
+      logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
+      if (!isProbe) bumpDownloadCounter(env, ctx, dlKey);
+    }
   }
 
   return new Response(isHead ? null : obj.body, { status, headers });
@@ -1576,11 +1596,18 @@ export default {
         const rawName = decodeURIComponent(url.pathname.split("/").pop() || "sound.wav");
         const safeName = rawName.replace(/["\\\r\n]/g, "_");
         headers.set("Content-Disposition", `attachment; filename="${safeName}"`);
-        const ua = request.headers.get("User-Agent") || "";
-        const trafficClass = isDirectoryProbe("", ua) ? "directory_probe" : "real_download";
-        const dlKey = url.pathname.replace(/^\/(audio|video)\//, "");
-        logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
-        bumpDownloadCounter(env, ctx, dlKey);
+        headers.set("X-Robots-Tag", "noindex, nofollow");
+        if (request.method === "GET") {
+          const ua = request.headers.get("User-Agent") || "";
+          const isBot = isCrawlerBot(ua, request);
+          const isProbe = isDirectoryProbe("", ua);
+          if (!isBot) {
+            const trafficClass = isProbe ? "directory_probe" : "real_download";
+            const dlKey = url.pathname.replace(/^\/(audio|video)\//, "");
+            logEvent(env, ctx, "download", dlKey, safeName, request, null, trafficClass);
+            if (!isProbe) bumpDownloadCounter(env, ctx, dlKey);
+          }
+        }
       }
 
       return new Response(response.body, {

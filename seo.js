@@ -234,7 +234,7 @@ export function renderAssetPage(item, manifest, dlCount, origin) {
         <div class="card-meta">${esc(r.ext)}${r.dur != null ? ` · ${r.dur.toFixed(2)}s` : ""} · ${formatSize(r.kb)}</div>
         <div class="card-foot">
           <span class="card-meta">${esc(r.license)}</span>
-          <a class="dl-sm" href="${encodeURI(r.url)}?dl=1&v=2" download="${esc(r.file)}">↓ ${esc(r.ext)}</a>
+          <a class="dl-sm" rel="nofollow noopener" href="${encodeURI(r.url)}?dl=1&v=2" download="${esc(r.file)}">↓ ${esc(r.ext)}</a>
         </div>
       </article>`;
     })
@@ -300,7 +300,7 @@ export function renderAssetPage(item, manifest, dlCount, origin) {
       </div>
 
       <div class="actions">
-        <a class="btn primary" href="${esc(downloadUrl)}" download="${esc(item.file)}" onclick="if(window.gtag)gtag('event','sfx_download',{asset_id:'${esc(item.id)}',asset_pack:'${esc(item.packId)}',asset_type:'${esc(item.type)}',source:'asset_page'})">↓ Download ${esc(item.ext)} (${formatSize(item.kb)})</a>
+        <a class="btn primary" rel="nofollow noopener" href="${esc(downloadUrl)}" download="${esc(item.file)}" onclick="if(window.gtag)gtag('event','sfx_download',{asset_id:'${esc(item.id)}',asset_pack:'${esc(item.packId)}',asset_type:'${esc(item.type)}',source:'asset_page'})">↓ Download ${esc(item.ext)} (${formatSize(item.kb)})</a>
         <a class="btn" href="/category/${encodeURIComponent(item.category)}">More in ${esc(titleCase(item.category))}</a>
         <a class="btn" href="/pack/${encodeURIComponent(item.packId)}">All ${esc(item.pack)}</a>
       </div>
@@ -385,7 +385,7 @@ export function renderCollectionPage({ kind, slug, items, counts, manifest, orig
         <div class="card-meta">${esc(it.ext)}${it.dur != null ? ` · ${it.dur.toFixed(2)}s` : ""} · ${formatSize(it.kb)} · ↓${dl}</div>
         <div class="card-foot">
           <a class="card-meta" href="/category/${encodeURIComponent(it.category)}">${esc(it.category)}</a>
-          <a class="dl-sm" href="${encodeURI(it.url)}?dl=1&v=2" download="${esc(it.file)}">↓ ${esc(it.ext)}</a>
+          <a class="dl-sm" rel="nofollow noopener" href="${encodeURI(it.url)}?dl=1&v=2" download="${esc(it.file)}">↓ ${esc(it.ext)}</a>
         </div>
       </article>`;
     })

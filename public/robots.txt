@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /*?dl=1
+Disallow: /*&dl=1
 
 User-agent: GPTBot
 Allow: /
