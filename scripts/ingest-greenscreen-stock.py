@@ -434,15 +434,24 @@ def main():
                                 flush=True,
                             )
                             if added % 10 == 0:
-                                gs_base.save_manifest(manifest)
-                                print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json", flush=True)
+                                try:
+                                    gs_base.save_manifest(manifest)
+                                    print(f"  [checkpoint] Synced {len(manifest)} clips to R2 manifest.json", flush=True)
+                                except Exception as ce:
+                                    print(f"  [checkpoint] Warning (saved locally, will retry R2 next batch): {str(ce)[:80]}", flush=True)
                     if tried % 10 == 0:
                         err_note = f" | last_err={last_err[:60]}" if last_err else ""
                         print(f"  [progress] tried={tried}/{len(tasks)} added=+{added} total={len(manifest)} not_gs={rejected_not_gs} err={errors}{err_note}", flush=True)
                     if len(manifest) >= args.target:
                         break
     finally:
-        gs_base.save_manifest(manifest)
+        for _ in range(3):
+            try:
+                gs_base.save_manifest(manifest)
+                break
+            except Exception as ce:
+                print(f"  [final-sync] Retry R2 manifest sync: {str(ce)[:80]}", flush=True)
+                time.sleep(3)
         shutil.rmtree(workdir, ignore_errors=True)
 
     print(f"\nCOMPLETE: +{added} royalty-free green screens added. Total={len(manifest)} | not_gs={rejected_not_gs} | err={errors}", flush=True)
