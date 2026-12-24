@@ -331,7 +331,6 @@ def get_thread_ydl(workdir):
             "retries": 3,
             "fragment_retries": 2,
             "source_address": "0.0.0.0",
-            "extractor_args": {"youtube": {"player_skip": ["webpage", "configs"]}},
             "format": "18/best[height<=480][ext=mp4]/best[height<=720][ext=mp4]/bestvideo[height<=720]+bestaudio/best[height<=720]",
             "merge_output_format": "mp4",
             "max_filesize": 24 * 1024 * 1024,
