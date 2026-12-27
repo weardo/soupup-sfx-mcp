@@ -596,8 +596,8 @@
         <option value="ALL">All Categories</option>
       </select>
       <select id="sortSelect" aria-label="Sort sounds">
+        <option value="downloads" selected>Sort: Most Downloaded</option>
         <option value="default">Sort: Featured</option>
-        <option value="downloads">Sort: Most Downloaded</option>
         <option value="shortest">Sort: Shortest First</option>
       </select>
       <button id="cc0Btn" class="cc0-toggle" title="Show only CC0 1.0 Public Domain commercial-safe sounds">✓ CC0 Safe Only</button>
@@ -786,7 +786,7 @@ let allItems = [];
 let filtered = [];
 let currentPack = "ALL";
 let currentCat = "ALL";
-let currentSort = "default";
+let currentSort = "downloads";
 let cc0Only = false;
 let downloadCounts = {};
 let totalDownloads = 0;

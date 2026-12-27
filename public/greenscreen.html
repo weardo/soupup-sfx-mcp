@@ -319,6 +319,11 @@
         <span class="ico">🔍</span>
         <input id="search" type="search" placeholder="Search green screens: cat vibing, confused travolta, subscribe, explosion, baburao, goku... (press /)" autocomplete="off" />
       </div>
+      <select id="sortSelect" class="btn" aria-label="Sort green screens" style="padding:10px 12px;cursor:pointer;">
+        <option value="downloads" selected>Sort: Most Downloaded</option>
+        <option value="default">Sort: Featured</option>
+        <option value="shortest">Sort: Shortest First</option>
+      </select>
       <button class="btn" id="keyPreviewBtn" title="Optional: preview live green-screen transparency removal during playback">⬜ Preview Key Removal: OFF</button>
     </div>
     <div class="cat-row" id="catRow">
@@ -381,6 +386,8 @@ let filteredItems = [];
 let renderedCount = 0;
 const PAGE_SIZE = 36;
 let currentCat = "ALL";
+let currentSort = "downloads";
+let downloadCounts = {};
 let liveChromaKey = false;
 let activeCard = null;
 let activeVideo = null;
@@ -389,9 +396,23 @@ let searchDebounce = null;
 
 const grid = document.getElementById("grid");
 const searchEl = document.getElementById("search");
+const sortSelect = document.getElementById("sortSelect");
 const countLabel = document.getElementById("countLabel");
 const keyPreviewBtn = document.getElementById("keyPreviewBtn");
 const toastEl = document.getElementById("toast");
+
+function assetDownloadKey(it) {
+  if ((it.url || "").startsWith("/gs/videos/")) {
+    return "greenscreen/" + it.url.slice("/gs/videos/".length);
+  }
+  return it.id || ("greenscreen/" + (it.file || ""));
+}
+function getDownloadCount(it) {
+  return downloadCounts[assetDownloadKey(it)] || 0;
+}
+function formatCount(n) {
+  return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
+}
 const loadMoreWrap = document.getElementById("loadMoreWrap");
 const loadMoreSentinel = document.getElementById("loadMoreSentinel");
 const loadMoreBtn = document.getElementById("loadMoreBtn");
@@ -552,6 +573,7 @@ function buildCard(it, globalIdx) {
   const imgAttrs = isAboveFold
     ? `fetchpriority="high" decoding="async"`
     : `loading="lazy" decoding="async"`;
+  const dlCount = getDownloadCount(it);
   card.innerHTML = `
     <div class="stage" title="Click to preview${liveChromaKey ? " (Live Chroma Key ON)" : ""}">
       <img class="stage-thumb" src="${encodeURI(it.thumb)}" alt="${escHtml(it.name)}" ${imgAttrs} />
@@ -569,6 +591,7 @@ function buildCard(it, globalIdx) {
       <span>${formatSize(it.kb)}</span>
       <span>·</span>
       <span>${it.hasAudio ? "🔊 Audio" : "🔇 Mute"}</span>
+      ${dlCount > 0 ? `<span>·</span><span style="color:var(--green);font-weight:700;">↓ ${formatCount(dlCount)}</span>` : ""}
       <span>·</span>
       <span>${escHtml((it.category || "").replace(/^gs-/, ""))}</span>
     </div>
@@ -654,6 +677,12 @@ function render() {
     return true;
   });
 
+  if (currentSort === "downloads") {
+    filteredItems.sort((a, b) => getDownloadCount(b) - getDownloadCount(a));
+  } else if (currentSort === "shortest") {
+    filteredItems.sort((a, b) => (a.dur ?? 999) - (b.dur ?? 999));
+  }
+
   countLabel.textContent = `Showing ${filteredItems.length.toLocaleString()} of ${allItems.length.toLocaleString()} chroma-verified green screens`;
   grid.innerHTML = "";
   renderedCount = 0;
@@ -724,10 +753,17 @@ document.getElementById("copyMcpJsonBtn").addEventListener("click", () => {
   showToast("Copied Green Screen MCP JSON!");
 });
 
-fetch("/greenscreen-manifest.json")
-  .then((r) => r.json())
-  .then((data) => {
+sortSelect.addEventListener("change", () => {
+  currentSort = sortSelect.value;
+  render();
+});
+
+Promise.all([
+  fetch("/greenscreen-manifest.json").then((r) => r.json()),
+  fetch("/api/downloads").then((r) => (r.ok ? r.json() : { counts: {} })).catch(() => ({ counts: {} })),
+]).then(([data, dlData]) => {
     allItems = Array.isArray(data) ? data : [];
+    downloadCounts = dlData?.counts || {};
     document.getElementById("statTotal").textContent = allItems.length.toLocaleString();
     const cats = new Set(allItems.map((x) => x.category));
     document.getElementById("statCats").textContent = cats.size;
@@ -740,6 +776,10 @@ fetch("/greenscreen-manifest.json")
     if (sp.get("cat")) {
       const btn = Array.from(document.querySelectorAll(".cat-pill")).find((b) => b.dataset.cat === sp.get("cat"));
       if (btn) btn.click();
+    }
+    if (sp.get("sort") && ["downloads", "default", "shortest"].includes(sp.get("sort"))) {
+      sortSelect.value = sp.get("sort");
+      currentSort = sortSelect.value;
     }
     if (sp.get("q")) searchEl.value = sp.get("q");
     render();

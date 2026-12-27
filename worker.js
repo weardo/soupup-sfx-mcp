@@ -28,6 +28,9 @@ const SEARCH_STOPWORDS = new Set([
 function normalizeSearchText(str) {
   return String(str || "")
     .toLowerCase()
+    .replace(/\bgameoverse\b/g, "game over")
+    .replace(/\bcsreen\b/g, "screen")
+    .replace(/\bdhamika\b/g, "dhamaka")
     .replace(/[-_./\\]+/g, " ")
     .replace(/[^a-z0-9\s]+/g, " ")
     .replace(/\s+/g, " ")
