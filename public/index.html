@@ -342,7 +342,7 @@
     .top-btn:hover { background: var(--turbo); color: var(--void); }
 
     .card-top {
-      display: flex; align-items: flex-start; gap: 10px;
+      display: flex; align-items: center; gap: 10px;
     }
     .play-btn {
       width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
@@ -361,11 +361,13 @@
     }
     .card-sub {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px; color: var(--muted); margin-top: 3px;
-      display: flex; gap: 5px; align-items: center;
-      flex-wrap: nowrap; white-space: nowrap; overflow: hidden;
+      font-size: 11px; color: var(--muted);
+      display: flex; gap: 6px; align-items: center; justify-content: space-between;
+      flex-wrap: nowrap; white-space: nowrap;
     }
-    .card-sub > span { white-space: nowrap; flex-shrink: 0; }
+    .card-sub-meta {
+      display: inline-flex; gap: 5px; align-items: center; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    }
     .card-sub .sep { opacity: 0.45; }
     .top-icons {
       display: flex; align-items: center; gap: 4px; flex-shrink: 0;
@@ -462,10 +464,11 @@
     }
     .dl-link:hover { background: var(--turbo); }
     .dl-count {
-      display: inline-flex; align-items: center; gap: 2px;
+      display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; white-space: nowrap;
       color: var(--muted); font-variant-numeric: tabular-nums;
+      padding: 2px 7px; border-radius: 99px; background: rgba(148, 163, 184, 0.08);
     }
-    .dl-count.has-dl { color: var(--turbo); font-weight: 600; }
+    .dl-count.has-dl { color: var(--turbo); font-weight: 700; background: var(--turbo-soft); }
 
     /* Floating Batch Download Bar */
     .batch-bar {
@@ -1080,18 +1083,20 @@ function buildCard(it, globalIdx) {
       <button class="play-btn" title="Play / Stop">▶</button>
       <div class="title-wrap">
         <div class="card-title" title="${escHtml(it.name)}">${escHtml(it.name)}</div>
-        <div class="card-sub">
-          <span>${escHtml(it.ext)}</span>
-          ${durTxt ? `<span class="sep">·</span><span>${durTxt}</span>` : ""}
-          <span class="sep">·</span><span>${sizeTxt}</span>
-          <span class="sep">·</span><span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">↓${formatCount(dlNum)}</span>
-        </div>
       </div>
       <div class="top-icons">
         <a class="icon-btn" href="/asset/${encodeSlugPath(assetDownloadKey(it).replace(/\.[^.]+$/, ""))}" title="Open shareable asset page" style="text-decoration:none;font-size:13px;" onclick="event.stopPropagation()">↗</a>
         <button class="icon-btn fav-btn ${isFav ? "fav" : ""}" title="Favorite">${isFav ? "★" : "☆"}</button>
         <input type="checkbox" class="sel-check" ${isSel ? "checked" : ""} title="Select for ZIP download" />
       </div>
+    </div>
+    <div class="card-sub">
+      <span class="card-sub-meta">
+        <span>${escHtml(it.ext)}</span>
+        ${durTxt ? `<span class="sep">·</span><span>${durTxt}</span>` : ""}
+        <span class="sep">·</span><span>${sizeTxt}</span>
+      </span>
+      <span class="dl-count ${dlNum > 0 ? "has-dl" : ""}" title="${dlNum} downloads">↓ ${formatCount(dlNum)}</span>
     </div>
     <div class="wave-wrap" title="Click anywhere on waveform to play or scrub">
       <div class="wave-layer wave-base">${barsHtml}</div>
@@ -1139,7 +1144,7 @@ function buildCard(it, globalIdx) {
     const countEl = card.querySelector(".dl-count");
     if (countEl) {
       const next = downloadCounts[key];
-      countEl.textContent = `↓${formatCount(next)}`;
+      countEl.textContent = `↓ ${formatCount(next)}`;
       countEl.title = `${next} downloads`;
       countEl.classList.add("has-dl");
     }
